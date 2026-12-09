@@ -102,7 +102,7 @@ class C_SjHrcReceipt extends Controller
             "Menambahkan surat jalan {$receipt->document_number}"
         );
 
-        return redirect()->route('sj-hrc.show', $receipt)
+        return redirect()->route('sj-hrc.index')
             ->with('success', 'Penerimaan surat jalan berhasil disimpan.');
     }
 
@@ -160,7 +160,7 @@ class C_SjHrcReceipt extends Controller
             "Memperbarui surat jalan {$receipt->document_number}"
         );
 
-        return redirect()->route('sj-hrc.show', $receipt)
+        return redirect()->route('sj-hrc.index')
             ->with('success', 'Penerimaan surat jalan berhasil diperbarui.');
     }
 
@@ -182,16 +182,13 @@ class C_SjHrcReceipt extends Controller
         $receipt = $image->receipt;
 
         abort_if($receipt === null, 404);
-        abort_unless(Storage::disk('local')->exists($image->path), 404);
+        abort_unless($image->fileExists(), 404);
 
-        return Storage::disk('local')->response(
-            $image->path,
-            basename($image->path),
-            [
-                'Content-Type' => $image->mime_type,
-                'X-Content-Type-Options' => 'nosniff',
-            ]
-        );
+        return response()->file($image->resolveFullPath(), [
+            'Content-Type' => $image->mime_type,
+            'Content-Disposition' => 'inline; filename="'.basename($image->path).'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     private function supplierOptions()

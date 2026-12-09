@@ -44,6 +44,7 @@
                 ['title' => 'Kelola User',   'url' => '/superadmin/users',     'icon' => 'users'],
                 ['title' => 'Log Aktivitas', 'url' => '/superadmin/logs',      'icon' => 'history'],
                 ['title' => 'Master Data',   'url' => '/superadmin/master',    'icon' => 'database'],
+                ['title' => 'Kelola Penyimpanan', 'url' => '/superadmin/storage', 'icon' => 'hard-drive'],
             ]],
         ],
         'admin' => [

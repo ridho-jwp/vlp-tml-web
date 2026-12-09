@@ -62,9 +62,9 @@ class C_SjHrcReport extends Controller
     public function image(M_SjHrcReceipt $receipt, M_SjHrcReceiptImage $image)
     {
         abort_unless($image->receipt_id === $receipt->id, 404);
-        abort_unless(Storage::disk('local')->exists($image->path), 404);
+        abort_unless($image->fileExists(), 404);
 
-        return response(Storage::disk('local')->get($image->path), 200, [
+        return response()->file($image->resolveFullPath(), [
             'Content-Type' => $image->mime_type,
             'Content-Disposition' => 'inline; filename="'.basename($image->path).'"',
             'X-Content-Type-Options' => 'nosniff',
@@ -76,28 +76,10 @@ class C_SjHrcReport extends Controller
         $receipt->load(['supplier', 'images']);
         abort_if($receipt->images->isEmpty(), 404, 'Surat jalan ini belum memiliki scan.');
 
-        $pages = $receipt->images->map(function (M_SjHrcReceiptImage $image): string {
-            abort_unless(Storage::disk('local')->exists($image->path), 404);
-            $contents = Storage::disk('local')->get($image->path);
-            $mimeType = $image->mime_type;
+        $pdf = $this->renderReceiptPdf($receipt);
+        abort_if($pdf === null, 404);
 
-            if ($mimeType === 'image/webp') {
-                $contents = $this->convertWebpToJpeg($contents);
-                $mimeType = 'image/jpeg';
-            }
-
-            return 'data:'.$mimeType.';base64,'.base64_encode($contents);
-        })->all();
-
-        $options = new Options;
-        $options->set('isRemoteEnabled', false);
-        $dompdf = new Dompdf($options);
-        $dompdf->loadHtml(view('exports.V_sj_hrc_receipt_pdf', compact('receipt', 'pages'))->render(), 'UTF-8');
-        $dompdf->setPaper('A4', 'portrait');
-        $dompdf->render();
-        $pdf = $dompdf->output();
-        $fileNumber = preg_replace('/[^A-Za-z0-9._-]+/', '-', $receipt->document_number);
-        $fileNumber = trim((string) $fileNumber, '-_.') ?: (string) $receipt->id;
+        $fileNumber = $this->sanitizePdfFilename($receipt);
 
         return response()->streamDownload(
             static function () use ($pdf): void {
@@ -106,6 +88,102 @@ class C_SjHrcReport extends Controller
             "SJ-HRC_{$fileNumber}.pdf",
             ['Content-Type' => 'application/pdf']
         );
+    }
+
+    public function exportPdf(IndexSjHrcReportRequest $request)
+    {
+        $filters = $request->validated();
+        $receipts = $this->filteredReceiptQuery($filters)
+            ->with(['supplier', 'images'])
+            ->get();
+
+        $tmpZip = tempnam(sys_get_temp_dir(), 'sj_pdf_');
+        abort_if($tmpZip === false, 500, 'Gagal membuat file sementara.');
+
+        $zip = new \ZipArchive();
+        if ($zip->open($tmpZip, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+            @unlink($tmpZip);
+            abort(500, 'Gagal membuat arsip ZIP.');
+        }
+
+        $usedNames = [];
+        $addedCount = 0;
+
+        foreach ($receipts as $receipt) {
+            $pdf = $this->renderReceiptPdf($receipt);
+            if ($pdf === null) {
+                continue;
+            }
+
+            $baseName = $this->sanitizePdfFilename($receipt);
+            $fileName = "{$baseName}.pdf";
+            if (isset($usedNames[$fileName])) {
+                $usedNames[$fileName]++;
+                $fileName = "{$baseName}_{$usedNames[$fileName]}.pdf";
+            } else {
+                $usedNames[$fileName] = 1;
+            }
+
+            $zip->addFromString($fileName, $pdf);
+            $addedCount++;
+        }
+
+        $zip->close();
+
+        if ($addedCount === 0) {
+            @unlink($tmpZip);
+
+            return back()->withErrors(['export' => 'Tidak ada surat jalan dengan halaman scan pada filter yang dipilih.']);
+        }
+
+        $zipName = 'SJ-HRC_PDF_' . now()->format('Ymd_His') . '.zip';
+
+        return response()->download($tmpZip, $zipName, [
+            'Content-Type' => 'application/zip',
+        ])->deleteFileAfterSend(true);
+    }
+
+    private function sanitizePdfFilename(M_SjHrcReceipt $receipt): string
+    {
+        $fileNumber = preg_replace('/[^A-Za-z0-9._-]+/', '-', $receipt->document_number);
+
+        return trim((string) $fileNumber, '-_.') ?: (string) $receipt->id;
+    }
+
+    private function renderReceiptPdf(M_SjHrcReceipt $receipt): ?string
+    {
+        if ($receipt->images->isEmpty()) {
+            return null;
+        }
+
+        $pages = [];
+        foreach ($receipt->images as $image) {
+            if (! $image->fileExists()) {
+                return null;
+            }
+            $contents = $image->getFileContents();
+            if ($contents === null) {
+                return null;
+            }
+            $mimeType = $image->mime_type;
+
+            if ($mimeType === 'image/webp') {
+                $contents = $this->convertWebpToJpeg($contents);
+                $mimeType = 'image/jpeg';
+            }
+
+            $pages[] = 'data:'.$mimeType.';base64,'.base64_encode($contents);
+        }
+
+        $options = new Options;
+        $options->set('isRemoteEnabled', false);
+        $options->set('dpi', 200);
+        $dompdf = new Dompdf($options);
+        $dompdf->loadHtml(view('exports.V_sj_hrc_receipt_pdf', compact('receipt', 'pages'))->render(), 'UTF-8');
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+
+        return $dompdf->output();
     }
 
     public function export(IndexSjHrcReportRequest $request, SjHrcReceiptXlsx $export)
@@ -238,7 +316,7 @@ class C_SjHrcReport extends Controller
         }
 
         ob_start();
-        $converted = imagejpeg($image, null, 92);
+        $converted = imagejpeg($image, null, 95);
         $jpeg = ob_get_clean();
         imagedestroy($image);
 

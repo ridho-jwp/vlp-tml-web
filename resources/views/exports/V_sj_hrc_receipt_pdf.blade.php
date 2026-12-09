@@ -12,14 +12,16 @@
         body {
             margin: 0;
             padding: 0;
+            width: 210mm;
         }
 
         .scan-page {
-            align-items: center;
-            box-sizing: border-box;
-            display: table;
             height: 297mm;
+            margin: 0;
+            overflow: hidden;
+            padding: 0;
             page-break-after: always;
+            position: relative;
             text-align: center;
             width: 210mm;
         }
@@ -34,21 +36,14 @@
             margin: 0 auto;
             max-height: 297mm;
             max-width: 210mm;
-            width: auto;
-        }
-
-        .page-content {
-            display: table-cell;
-            vertical-align: middle;
+            width: 100%;
         }
     </style>
 </head>
 <body>
     @foreach ($pages as $page)
         <div class="scan-page">
-            <div class="page-content">
-                <img class="scan-image" src="{{ $page }}" alt="Scan surat jalan {{ $receipt->document_number }}">
-            </div>
+            <img class="scan-image" src="{{ $page }}" alt="Scan surat jalan {{ $receipt->document_number }}">
         </div>
     @endforeach
 </body>

@@ -6,6 +6,7 @@ use App\Http\Controllers\C_Dashboard;
 use App\Http\Controllers\C_SuperadminAccess;
 use App\Http\Controllers\C_SuperadminActivityLog;
 use App\Http\Controllers\C_SuperadminMaster;
+use App\Http\Controllers\C_SuperadminStorage;
 use App\Http\Controllers\C_SuperadminUser;
 use App\Http\Controllers\C_SjHrcReceipt;
 use App\Http\Controllers\C_SjHrcReport;
@@ -59,6 +60,12 @@ Route::middleware(['auth', 'role:superadmin'])
 
         Route::get('/access', [C_SuperadminAccess::class, 'index'])->name('access.index');
         Route::put('/access/roles/{role}', [C_SuperadminAccess::class, 'syncRole'])->name('access.sync');
+
+        Route::middleware('permission:superadmin.storage')->group(function () {
+            Route::get('/storage', [C_SuperadminStorage::class, 'index'])->name('storage.index');
+            Route::put('/storage/path', [C_SuperadminStorage::class, 'updatePath'])->name('storage.path');
+            Route::post('/storage/migrate', [C_SuperadminStorage::class, 'migrate'])->name('storage.migrate');
+        });
     });
 
 Route::middleware(['auth', 'role:admin', 'permission:dashboard'])
@@ -85,6 +92,7 @@ Route::middleware([
     ->group(function () {
         Route::get('/', [C_SjHrcReport::class, 'index'])->name('index');
         Route::get('/export', [C_SjHrcReport::class, 'export'])->name('export');
+        Route::get('/export-pdf', [C_SjHrcReport::class, 'exportPdf'])->name('export-pdf');
         Route::get('/receipts/{receipt}', [C_SjHrcReport::class, 'show'])
             ->whereNumber('receipt')
             ->name('receipts.show');

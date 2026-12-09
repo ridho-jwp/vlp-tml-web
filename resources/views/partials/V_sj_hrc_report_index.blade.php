@@ -13,9 +13,20 @@
             <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Laporan SJ-HRC</h1>
             <p class="mt-1 text-sm text-muted-foreground">Tinjau penerimaan per batch atau kelompokkan menurut surat jalan.</p>
         </div>
-        <a href="{{ route('sj-hrc.report.export', request()->query()) }}" class="btn btn-primary">
-            <i data-lucide="file-spreadsheet"></i> Unduh Excel
-        </a>
+        <div class="dropdown" data-dropdown>
+            <button type="button" class="btn btn-primary" data-dropdown-trigger aria-expanded="false">
+                <i data-lucide="download"></i> Export
+                <i data-lucide="chevron-down" class="h-4 w-4"></i>
+            </button>
+            <div class="dropdown-content end" style="min-width: 13rem;">
+                <a href="{{ route('sj-hrc.report.export-pdf', request()->query()) }}" class="dropdown-item">
+                    <i data-lucide="file-text"></i> Export PDF SJ
+                </a>
+                <a href="{{ route('sj-hrc.report.export', request()->query()) }}" class="dropdown-item">
+                    <i data-lucide="file-spreadsheet"></i> Export Data Excel
+                </a>
+            </div>
+        </div>
     </div>
 
     @if (session('success'))

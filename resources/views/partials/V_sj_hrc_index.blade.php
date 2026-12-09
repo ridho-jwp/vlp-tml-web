@@ -19,9 +19,22 @@
     </div>
 
     @if (session('success'))
-        <div role="status" class="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-700">
+        <div
+            id="sj-hrc-toast-success"
+            role="status"
+            class="fixed right-5 top-16 z-50 rounded-lg border border-emerald-400/60 border-l-4 border-l-emerald-500 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 shadow-md transition-opacity duration-300"
+        >
             {{ session('success') }}
         </div>
+        <script>
+            setTimeout(function () {
+                const el = document.getElementById('sj-hrc-toast-success');
+                if (el) {
+                    el.style.opacity = '0';
+                    setTimeout(function () { el.remove(); }, 300);
+                }
+            }, 3500);
+        </script>
     @endif
     @if ($errors->any())
         <div role="alert" class="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
