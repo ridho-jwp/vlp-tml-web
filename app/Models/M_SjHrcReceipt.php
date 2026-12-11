@@ -35,11 +35,6 @@ class M_SjHrcReceipt extends Model
         return $this->belongsTo(M_User::class, 'created_by');
     }
 
-    public function items(): HasMany
-    {
-        return $this->hasMany(M_SjHrcReceiptItem::class, 'receipt_id')->orderBy('line_number');
-    }
-
     public function images(): HasMany
     {
         return $this->hasMany(M_SjHrcReceiptImage::class, 'receipt_id')->orderBy('page_number');

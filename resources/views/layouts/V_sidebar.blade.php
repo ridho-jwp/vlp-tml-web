@@ -11,7 +11,7 @@
     $roleType = $roleSlug === 'superadmin' ? 'superadmin' : ($role?->role_type ?? 'admin');
     $dashboardPath = match ($roleType) {
         'superadmin' => '/superadmin/dashboard',
-        'mitrakerja' => '/mitrakerja/dashboard',
+        'vendor' => '/vendor/dashboard',
         default => '/admin/dashboard',
     };
     $sjHrcModuleSlug = 'input-penerimaan-sj-hrc-tml';
@@ -54,9 +54,9 @@
                 ...($canUseSjHrcReport ? [$sjHrcReportMenuItem] : []),
             ]],
         ],
-        'mitrakerja' => [
+        'vendor' => [
             ['title' => 'Menu Utama', 'items' => [
-                ['title' => 'Dashboard', 'url' => '/mitrakerja/dashboard', 'icon' => 'layout-dashboard'],
+                ['title' => 'Dashboard', 'url' => '/vendor/dashboard', 'icon' => 'layout-dashboard'],
                 ...($canUseSjHrcModule ? [$sjHrcMenuItem] : []),
                 ...($canUseSjHrcReport ? [$sjHrcReportMenuItem] : []),
             ]],

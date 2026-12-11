@@ -17,7 +17,7 @@ Route::get('/', function () {
         return match (auth()->user()->role?->slug) {
             'superadmin' => redirect()->route('superadmin.dashboard'),
             'admin' => redirect()->route('admin.dashboard'),
-            'mitrakerja' => redirect()->route('mitrakerja.dashboard'),
+            'vendor' => redirect()->route('vendor.dashboard'),
             default => redirect()->route('login'),
         };
     }
@@ -75,11 +75,11 @@ Route::middleware(['auth', 'role:admin', 'permission:dashboard'])
         Route::get('/dashboard', [C_Dashboard::class, 'admin'])->name('dashboard');
     });
 
-Route::middleware(['auth', 'role:mitrakerja', 'permission:dashboard'])
-    ->prefix('mitrakerja')
-    ->name('mitrakerja.')
+Route::middleware(['auth', 'role:vendor', 'permission:dashboard'])
+    ->prefix('vendor')
+    ->name('vendor.')
     ->group(function () {
-        Route::get('/dashboard', [C_Dashboard::class, 'mitrakerja'])->name('dashboard');
+        Route::get('/dashboard', [C_Dashboard::class, 'vendor'])->name('dashboard');
     });
 
 Route::middleware([
@@ -103,14 +103,6 @@ Route::middleware([
         Route::get('/receipts/{receipt}/pdf', [C_SjHrcReport::class, 'pdf'])
             ->whereNumber('receipt')
             ->name('receipts.pdf');
-        Route::put('/items/{item}', [C_SjHrcReport::class, 'updateItem'])
-            ->middleware('permission:laporan-penerimaan-sj-hrc,update')
-            ->whereNumber('item')
-            ->name('items.update');
-        Route::delete('/items/{item}', [C_SjHrcReport::class, 'destroyItem'])
-            ->middleware('permission:laporan-penerimaan-sj-hrc,delete')
-            ->whereNumber('item')
-            ->name('items.destroy');
     });
 
 Route::middleware([

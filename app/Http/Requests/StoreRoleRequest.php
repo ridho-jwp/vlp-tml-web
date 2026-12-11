@@ -24,7 +24,7 @@ class StoreRoleRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:100'],
             'slug' => ['required', 'string', 'max:100', 'unique:roles,slug'],
-            'role_type' => ['required', 'in:admin,mitrakerja'],
+            'role_type' => ['required', 'in:admin,vendor'],
             'permissions' => ['sometimes', 'array'],
             'permissions.*' => ['integer', 'distinct', 'exists:permissions,id'],
         ];

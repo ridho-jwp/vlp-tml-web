@@ -3,8 +3,8 @@
         <div class="min-w-0">
             <a href="{{ route('sj-hrc.report.index') }}" class="text-sm text-primary hover:underline">Kembali ke laporan</a>
             <p class="mt-3 text-xs font-semibold uppercase tracking-wide text-primary">Surat jalan</p>
-            <h1 class="mt-1 break-words text-2xl font-bold tracking-tight sm:text-3xl">{{ $receipt->document_number }}</h1>
-            <p class="mt-1 text-sm text-muted-foreground">Pratinjau scan dan rincian batch penerimaan.</p>
+            <h1 class="mt-1 break-words text-2xl font-bold tracking-tight sm:text-3xl">{{ $receipt->document_number ?: 'Tanpa nomor dokumen' }}</h1>
+            <p class="mt-1 text-sm text-muted-foreground">Pratinjau scan penerimaan.</p>
         </div>
         <div class="flex flex-wrap gap-2">
             @if ($receipt->images->isNotEmpty())
@@ -22,54 +22,19 @@
         </div>
     @endif
 
-    <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <article class="card sj-hrc-summary-card"><div class="card-content p-4">
             <p class="text-xs font-medium text-muted-foreground">Supplier</p>
             <p class="mt-1 font-semibold">{{ $receipt->supplier?->company_name ?? '—' }}</p>
         </div></article>
         <article class="card sj-hrc-summary-card"><div class="card-content p-4">
             <p class="text-xs font-medium text-muted-foreground">Tanggal kedatangan</p>
-            <p class="mt-1 font-semibold">{{ $receipt->arrival_date->format('d M Y') }}</p>
-        </div></article>
-        <article class="card sj-hrc-summary-card"><div class="card-content p-4">
-            <p class="text-xs font-medium text-muted-foreground">Jumlah batch</p>
-            <p class="mt-1 font-semibold">{{ $receipt->items->count() }} baris</p>
+            <p class="mt-1 font-semibold">{{ $receipt->arrival_date->format('d/m/Y') }} · {{ $receipt->created_at->copy()->timezone(config('app.business_timezone'))->format('H:i') }} WIB</p>
         </div></article>
         <article class="card sj-hrc-summary-card"><div class="card-content p-4">
             <p class="text-xs font-medium text-muted-foreground">Diinput oleh</p>
             <p class="mt-1 font-semibold">{{ $receipt->creator?->name ?? '—' }}</p>
         </div></article>
-    </section>
-
-    <section class="card">
-        <div class="card-header">
-            <h2 class="card-title text-base">Rincian batch</h2>
-            <p class="mt-1 text-sm text-muted-foreground">Ukuran ditampilkan sesuai nilai yang diinput.</p>
-        </div>
-        <div class="card-content overflow-x-auto">
-            <table class="w-full min-w-[560px] text-left text-sm">
-                <thead class="border-b border-border bg-muted/40 text-xs uppercase text-muted-foreground">
-                    <tr>
-                        <th class="px-3 py-2">No.</th>
-                        <th class="px-3 py-2">Batch</th>
-                        <th class="px-3 py-2">Ukuran</th>
-                        <th class="px-3 py-2">Weight</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-border">
-                    @forelse ($receipt->items as $item)
-                        <tr>
-                            <td class="px-3 py-2">{{ $loop->iteration }}</td>
-                            <td class="px-3 py-2 font-semibold">{{ $item->batch }}</td>
-                            <td class="whitespace-nowrap px-3 py-2">{{ $item->size_a }} × {{ $item->size_b }}</td>
-                            <td class="px-3 py-2">{{ $item->weight }}</td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="4" class="px-3 py-6 text-center text-muted-foreground">Belum ada batch aktif.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
     </section>
 
     <section class="card">

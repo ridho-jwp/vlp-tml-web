@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\M_ActivityLog;
+use App\Models\M_Role;
 use App\Models\M_User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,7 +34,7 @@ class C_ApiAuth extends Controller
             ], 403);
         }
 
-        if ($user->role?->role_type !== 'admin') {
+        if (! in_array($user->role?->role_type, [M_Role::TYPE_ADMIN, M_Role::TYPE_VENDOR], true)) {
             return response()->json([
                 'message' => 'Akun ini tidak memiliki akses ke aplikasi mobile.',
             ], 403);

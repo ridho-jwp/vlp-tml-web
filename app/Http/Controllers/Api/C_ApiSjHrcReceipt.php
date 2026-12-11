@@ -4,13 +4,17 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\M_ActivityLog;
+use App\Models\M_Role;
 use App\Models\M_SjHrcReceipt;
 use App\Models\M_SjHrcReceiptImage;
 use App\Models\M_Supplier;
+use App\Models\M_User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class C_ApiSjHrcReceipt extends Controller
 {
@@ -21,9 +25,10 @@ class C_ApiSjHrcReceipt extends Controller
         $dateTo = trim((string) $request->query('date_to', ''));
 
         $query = M_SjHrcReceipt::with(['supplier:id,company_name', 'creator:id,name'])
-            ->withCount(['items', 'images'])
+            ->withCount('images')
             ->latest('arrival_date')
             ->latest('id');
+        $this->scopeToVendorReceipts($query, $request->user());
 
         if ($search !== '') {
             $query->where(function ($q) use ($search): void {
@@ -47,17 +52,13 @@ class C_ApiSjHrcReceipt extends Controller
             'supplier_id' => $r->supplier_id,
             'supplier_name' => $r->supplier?->company_name,
             'creator_name' => $r->creator?->name,
-            'items_count' => $r->items_count,
             'images_count' => $r->images_count,
+            'created_at' => $r->created_at?->toIso8601String(),
         ]);
 
         $user = $request->user();
         $payload = $receipts->toArray();
-        $payload['actions'] = [
-            'create' => $user->canPerformModuleAction('input-penerimaan-sj-hrc-tml', 'create'),
-            'update' => $user->canPerformModuleAction('input-penerimaan-sj-hrc-tml', 'update'),
-            'delete' => $user->canPerformModuleAction('input-penerimaan-sj-hrc-tml', 'delete'),
-        ];
+        $payload['actions'] = $this->receiptActions($user);
 
         return response()->json($payload);
     }
@@ -75,15 +76,17 @@ class C_ApiSjHrcReceipt extends Controller
     {
         abort_unless($request->user()->canPerformModuleAction('input-penerimaan-sj-hrc-tml', 'create'), 403, 'Anda tidak memiliki izin menambah data.');
 
+        $documentNumber = trim((string) $request->input('document_number', ''));
+        $request->merge(['document_number' => $documentNumber === '' ? null : $documentNumber]);
         $data = $request->validate([
-            'document_number' => ['required', 'string', 'max:100'],
-            'arrival_date' => ['required', 'date'],
-            'supplier_id' => ['required', 'exists:suppliers,id'],
-            'items' => ['required', 'array', 'min:1'],
-            'items.*.batch' => ['required', 'string', 'max:100'],
-            'items.*.size_a' => ['required', 'string', 'max:50'],
-            'items.*.size_b' => ['required', 'string', 'max:50'],
-            'items.*.weight' => ['required', 'string', 'max:50'],
+            'document_number' => [
+                'nullable',
+                'string',
+                'max:100',
+                Rule::unique('sj_hrc_receipts', 'document_number')
+                    ->where(fn ($query) => $query->where('supplier_id', $request->input('supplier_id'))),
+            ],
+            'supplier_id' => ['required', 'integer', 'exists:suppliers,id'],
             'images' => ['required', 'array', 'min:1'],
             'images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:20480'],
         ]);
@@ -94,21 +97,10 @@ class C_ApiSjHrcReceipt extends Controller
             $receipt = DB::transaction(function () use ($data, $request, &$storedPaths): M_SjHrcReceipt {
                 $receipt = M_SjHrcReceipt::create([
                     'document_number' => $data['document_number'],
-                    'arrival_date' => $data['arrival_date'],
+                    'arrival_date' => now(config('app.business_timezone'))->toDateString(),
                     'supplier_id' => $data['supplier_id'],
                     'created_by' => $request->user()->id,
                 ]);
-
-                $lineNumber = 1;
-                foreach ($data['items'] as $item) {
-                    $receipt->items()->create([
-                        'line_number' => $lineNumber++,
-                        'batch' => $item['batch'],
-                        'size_a' => $item['size_a'],
-                        'size_b' => $item['size_b'],
-                        'weight' => $item['weight'],
-                    ]);
-                }
 
                 $nextPage = 1;
                 foreach ($request->file('images', []) as $image) {
@@ -134,19 +126,23 @@ class C_ApiSjHrcReceipt extends Controller
 
         M_ActivityLog::record(
             'api_create_sj_hrc_receipt',
-            "Membuat surat jalan {$receipt->document_number} via mobile",
+            'Membuat surat jalan '.($receipt->document_number ?: '(tanpa nomor)').' via mobile',
             $request->user()->id
         );
 
         return response()->json([
             'message' => 'Surat jalan berhasil disimpan.',
             'id' => $receipt->id,
+            'document_number' => $receipt->document_number,
+            'arrival_date' => $receipt->arrival_date?->format('Y-m-d'),
+            'created_at' => $receipt->created_at?->toIso8601String(),
         ], 201);
     }
 
-    public function show(M_SjHrcReceipt $receipt): JsonResponse
+    public function show(Request $request, M_SjHrcReceipt $receipt): JsonResponse
     {
-        $receipt->load(['supplier:id,company_name', 'creator:id,name', 'items', 'images']);
+        $this->authorizeVendorReceipt($request->user(), $receipt);
+        $receipt->load(['supplier:id,company_name', 'creator:id,name', 'images']);
 
         return response()->json([
             'receipt' => [
@@ -156,7 +152,7 @@ class C_ApiSjHrcReceipt extends Controller
                 'supplier_id' => $receipt->supplier_id,
                 'supplier_name' => $receipt->supplier?->company_name,
                 'creator_name' => $receipt->creator?->name,
-                'items' => $receipt->items,
+                'created_at' => $receipt->created_at?->toIso8601String(),
                 'images' => $receipt->images->map(static fn (M_SjHrcReceiptImage $img): array => [
                     'id' => $img->id,
                     'page_number' => $img->page_number,
@@ -165,22 +161,27 @@ class C_ApiSjHrcReceipt extends Controller
                     'url' => url("/api/v1/sj-hrc/images/{$img->id}"),
                 ]),
             ],
+            'actions' => $this->receiptActions($request->user()),
         ]);
     }
 
     public function update(Request $request, M_SjHrcReceipt $receipt): JsonResponse
     {
         abort_unless($request->user()->canPerformModuleAction('input-penerimaan-sj-hrc-tml', 'update'), 403, 'Anda tidak memiliki izin mengubah data.');
+        $this->authorizeVendorReceipt($request->user(), $receipt);
 
+        $documentNumber = trim((string) $request->input('document_number', ''));
+        $request->merge(['document_number' => $documentNumber === '' ? null : $documentNumber]);
         $data = $request->validate([
-            'document_number' => ['required', 'string', 'max:100'],
-            'arrival_date' => ['required', 'date'],
-            'supplier_id' => ['required', 'exists:suppliers,id'],
-            'items' => ['required', 'array', 'min:1'],
-            'items.*.batch' => ['required', 'string', 'max:100'],
-            'items.*.size_a' => ['required', 'string', 'max:50'],
-            'items.*.size_b' => ['required', 'string', 'max:50'],
-            'items.*.weight' => ['required', 'numeric', 'min:0'],
+            'document_number' => [
+                'nullable',
+                'string',
+                'max:100',
+                Rule::unique('sj_hrc_receipts', 'document_number')
+                    ->where(fn ($query) => $query->where('supplier_id', $request->input('supplier_id')))
+                    ->ignore($receipt->id),
+            ],
+            'supplier_id' => ['required', 'integer', 'exists:suppliers,id'],
             'delete_image_ids' => ['nullable', 'array'],
             'delete_image_ids.*' => ['integer'],
             'images' => ['nullable', 'array'],
@@ -190,20 +191,8 @@ class C_ApiSjHrcReceipt extends Controller
         DB::transaction(function () use ($receipt, $data, $request): void {
             $receipt->update([
                 'document_number' => $data['document_number'],
-                'arrival_date' => $data['arrival_date'],
                 'supplier_id' => $data['supplier_id'],
             ]);
-
-            $receipt->items()->delete();
-            foreach ($data['items'] as $idx => $item) {
-                $receipt->items()->create([
-                    'line_number' => $idx + 1,
-                    'batch' => $item['batch'],
-                    'size_a' => $item['size_a'],
-                    'size_b' => $item['size_b'],
-                    'weight' => $item['weight'],
-                ]);
-            }
 
             if (! empty($data['delete_image_ids'])) {
                 $toDelete = $receipt->images()->whereIn('id', $data['delete_image_ids'])->get();
@@ -227,7 +216,11 @@ class C_ApiSjHrcReceipt extends Controller
             }
         });
 
-        M_ActivityLog::record('sj_hrc_updated', "Update SJ-HRC {$receipt->document_number} (mobile)", $request->user()->id);
+        M_ActivityLog::record(
+            'sj_hrc_updated',
+            'Update SJ-HRC '.($receipt->document_number ?: '(tanpa nomor)').' (mobile)',
+            $request->user()->id
+        );
 
         return response()->json([
             'message' => 'Surat jalan berhasil diperbarui.',
@@ -238,7 +231,8 @@ class C_ApiSjHrcReceipt extends Controller
     public function destroy(Request $request, M_SjHrcReceipt $receipt): JsonResponse
     {
         abort_unless($request->user()->canPerformModuleAction('input-penerimaan-sj-hrc-tml', 'delete'), 403, 'Anda tidak memiliki izin menghapus data.');
-        $docNum = $receipt->document_number;
+        $this->authorizeVendorReceipt($request->user(), $receipt);
+        $docNum = $receipt->document_number ?: '(tanpa nomor)';
         $receipt->delete();
 
         M_ActivityLog::record(
@@ -253,6 +247,7 @@ class C_ApiSjHrcReceipt extends Controller
     public function imageChunk(Request $request, M_SjHrcReceiptImage $image): JsonResponse
     {
         abort_if($image->receipt === null, 404);
+        $this->authorizeVendorReceipt($request->user(), $image->receipt);
         $contents = $image->getFileContents();
         abort_if($contents === null, 404);
 
@@ -269,17 +264,41 @@ class C_ApiSjHrcReceipt extends Controller
         ]);
     }
 
-    public function image(M_SjHrcReceiptImage $image)
+    public function image(Request $request, M_SjHrcReceiptImage $image)
     {
         abort_if($image->receipt === null, 404);
-        $contents = $image->getFileContents();
-        abort_if($contents === null, 404);
+        $this->authorizeVendorReceipt($request->user(), $image->receipt);
+        $path = $image->resolveFullPath();
+        abort_unless(is_file($path), 404);
 
-        return response($contents, 200, [
+        return response()->file($path, [
             'Content-Type' => $image->mime_type,
-            'Content-Length' => (string) strlen($contents),
             'Content-Disposition' => 'inline; filename="'.basename($image->path).'"',
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    private function scopeToVendorReceipts(Builder $query, M_User $user): void
+    {
+        if ($user->hasRoleType(M_Role::TYPE_VENDOR)) {
+            $query->where('created_by', $user->getKey());
+        }
+    }
+
+    private function authorizeVendorReceipt(M_User $user, M_SjHrcReceipt $receipt): void
+    {
+        abort_unless(
+            ! $user->hasRoleType(M_Role::TYPE_VENDOR) || (int) $receipt->created_by === (int) $user->getKey(),
+            404
+        );
+    }
+
+    private function receiptActions(M_User $user): array
+    {
+        return [
+            'create' => $user->canPerformModuleAction('input-penerimaan-sj-hrc-tml', 'create'),
+            'update' => $user->canPerformModuleAction('input-penerimaan-sj-hrc-tml', 'update'),
+            'delete' => $user->canPerformModuleAction('input-penerimaan-sj-hrc-tml', 'delete'),
+        ];
     }
 }

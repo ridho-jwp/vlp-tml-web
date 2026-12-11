@@ -15,7 +15,7 @@ class UpdateRoleRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:100'],
-            'role_type' => ['required', 'in:admin,mitrakerja'],
+            'role_type' => ['required', 'in:admin,vendor'],
             'permissions' => ['sometimes', 'array'],
             'permissions.*' => ['integer', 'distinct', 'exists:permissions,id'],
         ];

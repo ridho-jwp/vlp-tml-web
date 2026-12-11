@@ -210,7 +210,7 @@
                                                            data-module-slug="{{ $permission->slug }}"
                                                            data-action="{{ $action }}"
                                                            disabled
-                                                           @checked($role->role_type === 'mitrakerja' && $permission->slug === 'input-penerimaan-sj-hrc-tml' && $action === 'create')
+                                                           @checked($role->role_type === 'vendor' && $permission->slug === 'input-penerimaan-sj-hrc-tml' && $action === 'create')
                                                            class="checkbox">
                                                     <span class="font-medium">{{ $label }}</span>
                                                 </label>
@@ -408,7 +408,7 @@ function toggleUserRoleFields(prefix, selectedModules, selectedActions) {
             const action = input.dataset.action;
             input.checked = selectedActions !== undefined
                 ? Boolean(selectedActions?.[moduleSlug]?.[action])
-                : roleType === 'mitrakerja'
+                : roleType === 'vendor'
                     && moduleSlug === 'input-penerimaan-sj-hrc-tml'
                     && action === 'create';
             syncModuleActionChoice(input);

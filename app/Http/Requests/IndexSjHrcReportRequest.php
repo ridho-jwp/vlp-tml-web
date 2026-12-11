@@ -14,7 +14,6 @@ class IndexSjHrcReportRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'mode' => ['nullable', 'in:batch,receipt'],
             'search' => ['nullable', 'string', 'max:100'],
             'supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
             'arrival_from' => ['nullable', 'date'],

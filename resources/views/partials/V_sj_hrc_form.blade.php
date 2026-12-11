@@ -1,13 +1,18 @@
 @php
-    $formItems = old('items', $items);
     $isEditing = $receipt !== null;
+    $arrivalAt = $isEditing
+        ? $receipt->created_at->copy()->timezone(config('app.business_timezone'))
+        : now(config('app.business_timezone'));
+    $arrivalDisplay = $isEditing
+        ? $receipt->arrival_date->format('d/m/Y').' · '.$arrivalAt->format('H:i')
+        : $arrivalAt->format('d/m/Y · H:i');
 @endphp
 
 <div class="sj-hrc-form mx-auto max-w-5xl space-y-5" data-sj-hrc-form data-existing-image-count="{{ $isEditing ? $receipt->images->count() : 0 }}">
     <div>
         <a href="{{ route('sj-hrc.index') }}" class="text-sm text-primary hover:underline">Kembali ke daftar</a>
         <h1 class="mt-2 text-2xl font-bold tracking-tight">{{ $isEditing ? 'Edit' : 'Input' }} Penerimaan SJ-HRC</h1>
-        <p class="mt-1 text-sm text-muted-foreground">Lengkapi informasi surat jalan, rincian setiap batch, lalu foto atau pilih halaman dokumen.</p>
+        <p class="mt-1 text-sm text-muted-foreground">Lengkapi informasi kedatangan dan foto atau pilih halaman dokumen.</p>
     </div>
 
     @if ($errors->any())
@@ -30,9 +35,11 @@
                     <p class="mt-1 text-sm text-muted-foreground">Pilih supplier dan lengkapi data kedatangan.</p>
                 </div>
             </div>
-            <div class="card-content grid gap-4 md:grid-cols-3">
+            <div class="card-content grid gap-5 md:grid-cols-3">
                 <label for="sj-hrc-supplier" class="form-item min-w-0 text-sm font-medium">
-                    Supplier <span class="text-destructive">*</span>
+                    <span class="flex min-h-5 items-center gap-1">
+                        Supplier <span class="text-destructive">*</span>
+                    </span>
                     <select id="sj-hrc-supplier" name="supplier_id" required class="select w-full">
                         <option value="">Pilih supplier</option>
                         @foreach ($suppliers as $supplier)
@@ -41,76 +48,25 @@
                             </option>
                         @endforeach
                     </select>
+                    <p class="text-xs text-muted-foreground">Pilih supplier pengirim surat jalan.</p>
                 </label>
 
                 <label for="sj-hrc-document-number" class="form-item min-w-0 text-sm font-medium">
-                    No. Dokumen / Surat Jalan <span class="text-destructive">*</span>
-                    <input id="sj-hrc-document-number" type="text" name="document_number" required maxlength="100"
+                    <span class="flex min-h-5 items-center">No. Dokumen / Surat Jalan (opsional)</span>
+                    <input id="sj-hrc-document-number" type="text" name="document_number" maxlength="100"
                            value="{{ old('document_number', $receipt?->document_number) }}" placeholder="Masukkan nomor surat jalan"
                            class="input w-full">
                     <p class="mt-1 text-xs text-muted-foreground">Nomor harus unik untuk supplier yang dipilih.</p>
                 </label>
                 <label for="sj-hrc-arrival-date" class="form-item min-w-0 text-sm font-medium">
-                    Tanggal Kedatangan <span class="text-destructive">*</span>
-                    <input id="sj-hrc-arrival-date" type="date" name="arrival_date" required
-                           value="{{ old('arrival_date', $receipt?->arrival_date?->format('Y-m-d')) }}" class="input w-full">
+                    <span class="flex min-h-5 items-center justify-between gap-2">
+                        <span>Tanggal &amp; Waktu Kedatangan</span>
+                        <span class="badge badge-secondary">WIB</span>
+                    </span>
+                    <input id="sj-hrc-arrival-date" type="text" value="{{ $arrivalDisplay }}" readonly
+                           class="input w-full cursor-default bg-muted/40" aria-describedby="sj-hrc-arrival-help">
+                    <p id="sj-hrc-arrival-help" class="text-xs text-muted-foreground">Waktu otomatis zona Asia/Jakarta dan tidak dapat diubah.</p>
                 </label>
-            </div>
-        </section>
-
-        <section class="card">
-            <div class="card-header flex flex-wrap flex-row items-center justify-between gap-3">
-                <div class="flex min-w-0 items-start gap-3">
-                    <span class="sj-hrc-step-number" aria-hidden="true">02</span>
-                    <div>
-                        <h2 class="card-title text-base">Rincian batch</h2>
-                        <p class="mt-1 text-sm text-muted-foreground">Ukuran A dan B dicatat terpisah, bukan dikalikan.</p>
-                    </div>
-                </div>
-                <button type="button" class="btn btn-outline btn-sm" data-add-item>
-                    <i data-lucide="plus"></i> Tambah batch
-                </button>
-            </div>
-            <div data-item-rows class="card-content space-y-3">
-                @foreach ($formItems as $index => $item)
-                    <article data-item-row class="sj-hrc-batch-row rounded-xl border border-border bg-background p-4">
-                        <div class="mb-4 flex items-center justify-between gap-3">
-                            <div class="flex items-center gap-3">
-                                <span data-row-number class="grid size-8 place-items-center rounded-full bg-muted text-sm font-semibold text-foreground">{{ $loop->iteration }}</span>
-                                <h3 data-row-title class="text-sm font-semibold">Batch {{ $loop->iteration }}</h3>
-                            </div>
-                            <button type="button" class="btn btn-destructive-soft btn-sm" data-remove-item
-                                    aria-label="Hapus batch {{ $loop->iteration }}">Hapus</button>
-                        </div>
-                        <input type="hidden" name="items[{{ $index }}][id]" value="{{ $item['id'] ?? '' }}">
-                        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                            <label class="form-item text-sm font-medium">
-                                Batch <span class="text-destructive">*</span>
-                                <input type="text" name="items[{{ $index }}][batch]" required maxlength="100"
-                                       value="{{ $item['batch'] ?? '' }}" placeholder="Contoh: B-001"
-                                       data-row-input="Batch" class="input w-full">
-                            </label>
-                            <label class="form-item text-sm font-medium">
-                                Ukuran A <span class="text-destructive">*</span>
-                                <input type="text" name="items[{{ $index }}][size_a]" required maxlength="50"
-                                       value="{{ $item['size_a'] ?? '' }}" placeholder="Masukkan ukuran A"
-                                       data-row-input="Ukuran A" class="input w-full">
-                            </label>
-                            <label class="form-item text-sm font-medium">
-                                Ukuran B <span class="text-destructive">*</span>
-                                <input type="text" name="items[{{ $index }}][size_b]" required maxlength="50"
-                                       value="{{ $item['size_b'] ?? '' }}" placeholder="Masukkan ukuran B"
-                                       data-row-input="Ukuran B" class="input w-full">
-                            </label>
-                            <label class="form-item text-sm font-medium">
-                                Weight <span class="text-destructive">*</span>
-                                <input type="text" name="items[{{ $index }}][weight]" required maxlength="50"
-                                       value="{{ $item['weight'] ?? '' }}" placeholder="Masukkan berat"
-                                       data-row-input="Weight" class="input w-full">
-                            </label>
-                        </div>
-                    </article>
-                @endforeach
             </div>
         </section>
 
@@ -139,7 +95,7 @@
 
         <section class="card">
             <div class="card-header flex flex-row items-start gap-3">
-                <span class="sj-hrc-step-number" aria-hidden="true">03</span>
+                <span class="sj-hrc-step-number" aria-hidden="true">02</span>
                 <div>
                     <h2 class="card-title text-base">Foto atau pilih surat jalan</h2>
                     <p class="mt-1 text-sm text-muted-foreground">Maksimal 10 halaman. Foto lama tetap tersimpan saat edit.</p>
@@ -174,37 +130,6 @@
         </div>
     </form>
 </div>
-
-<template id="sj-hrc-item-template">
-    <article data-item-row class="sj-hrc-batch-row rounded-xl border border-border bg-background p-4">
-        <div class="mb-4 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
-                <span data-row-number class="grid size-8 place-items-center rounded-full bg-muted text-sm font-semibold text-foreground"></span>
-                <h3 data-row-title class="text-sm font-semibold"></h3>
-            </div>
-            <button type="button" class="btn btn-destructive-soft btn-sm" data-remove-item>Hapus</button>
-        </div>
-        <input type="hidden" name="items[__INDEX__][id]" value="">
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <label class="form-item text-sm font-medium">
-                Batch <span class="text-destructive">*</span>
-                <input type="text" name="items[__INDEX__][batch]" required maxlength="100" placeholder="Contoh: B-001" data-row-input="Batch" class="input w-full">
-            </label>
-            <label class="form-item text-sm font-medium">
-                Ukuran A <span class="text-destructive">*</span>
-                <input type="text" name="items[__INDEX__][size_a]" required maxlength="50" placeholder="Masukkan ukuran A" data-row-input="Ukuran A" class="input w-full">
-            </label>
-            <label class="form-item text-sm font-medium">
-                Ukuran B <span class="text-destructive">*</span>
-                <input type="text" name="items[__INDEX__][size_b]" required maxlength="50" placeholder="Masukkan ukuran B" data-row-input="Ukuran B" class="input w-full">
-            </label>
-            <label class="form-item text-sm font-medium">
-                Weight <span class="text-destructive">*</span>
-                <input type="text" name="items[__INDEX__][weight]" required maxlength="50" placeholder="Masukkan berat" data-row-input="Weight" class="input w-full">
-            </label>
-        </div>
-    </article>
-</template>
 
 <dialog id="sj-hrc-photo-source-dialog" data-photo-source-dialog class="dialog sj-hrc-photo-source-dialog" aria-labelledby="sj-hrc-photo-source-title">
     <div class="dialog-header">

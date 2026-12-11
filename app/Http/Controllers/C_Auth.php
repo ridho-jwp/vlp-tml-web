@@ -72,7 +72,7 @@ class C_Auth extends Controller
 
         return match ($role?->role_type) {
             M_Role::TYPE_ADMIN => redirect()->route('admin.dashboard'),
-            M_Role::TYPE_MITRAKERJA => redirect()->route('mitrakerja.dashboard'),
+            M_Role::TYPE_VENDOR => redirect()->route('vendor.dashboard'),
             default => $this->forceLogoutToLogin(),
         };
     }

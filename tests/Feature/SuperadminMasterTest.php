@@ -21,7 +21,7 @@ class SuperadminMasterTest extends TestCase
 
         $this->get(route('superadmin.master.index'))
             ->assertOk()
-            ->assertSee('Mitra Kerja')
+            ->assertSee('Vendor')
             ->assertSee('Input Penerimaan SJ-HRC TML')
             ->assertSee('Modul yang diaktifkan')
             ->assertSee('class="dialog master-modal"', false)
@@ -130,6 +130,25 @@ class SuperadminMasterTest extends TestCase
         }
     }
 
+    public function test_vendor_login_redirects_to_vendor_dashboard(): void
+    {
+        $dashboard = M_Permission::firstOrCreate(['slug' => 'dashboard'], ['name' => 'Dashboard']);
+        $vendorRole = M_Role::firstOrCreate(
+            ['slug' => 'vendor'],
+            ['name' => 'Vendor', 'role_type' => M_Role::TYPE_VENDOR]
+        );
+        $vendorRole->permissions()->syncWithoutDetaching([$dashboard->id]);
+        $vendor = $this->createUserWithRole('vendor');
+
+        $this->post(route('login.post'), [
+            'email' => $vendor->email,
+            'password' => 'password123',
+        ])->assertRedirect(route('vendor.dashboard'));
+
+        $this->assertAuthenticatedAs($vendor);
+        $this->get(route('vendor.dashboard'))->assertOk();
+    }
+
     public function test_role_type_can_be_managed_until_role_has_users(): void
     {
         $this->actingAs($this->createUserWithRole('superadmin'));
@@ -149,16 +168,16 @@ class SuperadminMasterTest extends TestCase
 
         $this->put(route('superadmin.master.roles.update', $role), [
             'name' => $role->name,
-            'role_type' => M_Role::TYPE_MITRAKERJA,
+            'role_type' => M_Role::TYPE_VENDOR,
         ])->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertSame(M_Role::TYPE_MITRAKERJA, $role->fresh()->role_type);
+        $this->assertSame(M_Role::TYPE_VENDOR, $role->fresh()->role_type);
 
         $this->createUserWithRole($role->slug);
         $this->put(route('superadmin.master.roles.update', $role), [
             'name' => $role->name,
             'role_type' => M_Role::TYPE_ADMIN,
         ])->assertRedirect()->assertSessionHasErrors('role_type');
-        $this->assertSame(M_Role::TYPE_MITRAKERJA, $role->fresh()->role_type);
+        $this->assertSame(M_Role::TYPE_VENDOR, $role->fresh()->role_type);
     }
 
     public function test_dashboard_module_is_registered_by_migration_without_demo_users(): void
@@ -318,19 +337,19 @@ class SuperadminMasterTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'invalid-module@example.test']);
     }
 
-    public function test_user_action_grants_respect_explicitly_unchecked_mitra_actions(): void
+    public function test_user_action_grants_respect_explicitly_unchecked_vendor_actions(): void
     {
         $this->actingAs($this->createUserWithRole('superadmin'));
 
-        $role = M_Role::where('slug', 'mitrakerja')->firstOrFail();
+        $role = M_Role::where('slug', 'vendor')->firstOrFail();
         $permission = M_Permission::firstOrCreate(
             ['slug' => 'input-penerimaan-sj-hrc-tml'],
             ['name' => 'Input Penerimaan SJ-HRC TML']
         );
 
         $this->post(route('superadmin.users.store'), [
-            'name' => 'Mitra Tanpa Aksi',
-            'email' => 'mitra-no-action@example.test',
+            'name' => 'Vendor Tanpa Aksi',
+            'email' => 'vendor-no-action@example.test',
             'role_id' => $role->id,
             'password' => 'password123',
             'is_active' => 1,
@@ -340,7 +359,7 @@ class SuperadminMasterTest extends TestCase
             'module_actions' => [],
         ])->assertRedirect();
 
-        $user = M_User::where('email', 'mitra-no-action@example.test')->firstOrFail();
+        $user = M_User::where('email', 'vendor-no-action@example.test')->firstOrFail();
         $this->assertDatabaseHas('user_permission_actions', [
             'user_id' => $user->id,
             'permission_id' => $permission->id,
@@ -348,18 +367,18 @@ class SuperadminMasterTest extends TestCase
         ]);
     }
 
-    public function test_seeder_grants_dashboard_access_to_admin_and_mitrakerja_roles(): void
+    public function test_seeder_grants_dashboard_access_to_admin_and_vendor_roles(): void
     {
         $this->seed(DatabaseSeeder::class);
 
-        foreach (['admin', 'mitrakerja'] as $slug) {
+        foreach (['admin', 'vendor'] as $slug) {
             $role = M_Role::where('slug', $slug)->firstOrFail();
             $this->assertTrue($role->permissions()->where('permissions.slug', 'dashboard')->exists());
         }
 
         $adminRole = M_Role::where('slug', 'admin')->firstOrFail();
         $this->assertSame(M_Role::TYPE_ADMIN, $adminRole->role_type);
-        $this->assertSame(M_Role::TYPE_MITRAKERJA, M_Role::where('slug', 'mitrakerja')->value('role_type'));
+        $this->assertSame(M_Role::TYPE_VENDOR, M_Role::where('slug', 'vendor')->value('role_type'));
         $this->assertSame(M_Role::TYPE_SUPERADMIN, M_Role::where('slug', 'superadmin')->value('role_type'));
         $adminRole->permissions()->detach(
             M_Permission::where('slug', 'dashboard')->firstOrFail()
@@ -431,7 +450,7 @@ class SuperadminMasterTest extends TestCase
     {
         $roleType = match ($slug) {
             'superadmin' => M_Role::TYPE_SUPERADMIN,
-            'mitrakerja' => M_Role::TYPE_MITRAKERJA,
+            'vendor' => M_Role::TYPE_VENDOR,
             default => M_Role::TYPE_ADMIN,
         };
         $role = M_Role::firstOrCreate(

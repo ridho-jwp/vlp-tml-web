@@ -30,14 +30,19 @@ class SjHrcReceiptTest extends TestCase
         $this->assertFalse(Schema::hasColumn('suppliers', 'user_id'));
     }
 
-    public function test_authorized_mitra_can_render_the_receipt_form(): void
+    public function test_authorized_vendor_can_render_the_receipt_form_without_batch_fields(): void
     {
-        [$user] = $this->createModuleUser('mitrakerja', ['create' => true]);
+        $this->travelTo(Carbon::parse('2026-12-03 23:15:00', 'UTC'));
+        [$user] = $this->createModuleUser('vendor', ['create' => true]);
 
         $this->actingAs($user)
             ->get(route('sj-hrc.create'))
             ->assertOk()
-            ->assertSee('Rincian batch')
+            ->assertSee('No. Dokumen / Surat Jalan (opsional)')
+            ->assertSee('Tanggal & Waktu Kedatangan')
+            ->assertSee('WIB')
+            ->assertSee('value="04/12/2026 · 06:15"', false)
+            ->assertSee('Pilih supplier pengirim surat jalan.')
             ->assertSee('Tambah foto')
             ->assertSee('Pilih sumber foto')
             ->assertSee('Buka kamera')
@@ -47,12 +52,38 @@ class SjHrcReceiptTest extends TestCase
             ->assertSee('id="sj-hrc-image-status"', false)
             ->assertSee('data-camera-dialog', false)
             ->assertSee('data-image-viewer', false)
-            ->assertSee('data-row-input="Batch"', false);
+            ->assertDontSee('Rincian batch')
+            ->assertDontSee('data-row-input="Batch"', false);
     }
 
-    public function test_mitrakerja_dashboard_only_monitors_receipts_created_by_the_signed_in_user(): void
+    public function test_receipt_details_convert_recorded_time_to_jakarta_timezone(): void
     {
-        [$user, $supplier] = $this->createModuleUser('mitrakerja', ['create' => true]);
+        $this->travelTo(Carbon::parse('2026-12-03 23:15:00', 'UTC'));
+        [$user, $supplier] = $this->createModuleUser('vendor', ['update' => true]);
+        $receipt = M_SjHrcReceipt::create([
+            'supplier_id' => $supplier->id,
+            'created_by' => $user->id,
+            'document_number' => 'SJ-TIMEZONE',
+            'arrival_date' => '2026-12-04',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('sj-hrc.edit', $receipt))
+            ->assertOk()
+            ->assertSee('value="04/12/2026 · 06:15"', false);
+
+        $this->get(route('sj-hrc.show', $receipt))
+            ->assertOk()
+            ->assertSee('04/12/2026 · 06:15 WIB');
+
+        $this->get(route('sj-hrc.index'))
+            ->assertOk()
+            ->assertSee('04/12/2026 · 06:15 WIB');
+    }
+
+    public function test_vendor_dashboard_only_monitors_receipts_created_by_the_signed_in_user(): void
+    {
+        [$user, $supplier] = $this->createModuleUser('vendor', ['create' => true]);
         $this->grantDashboardAccess($user);
 
         $ownReceipt = M_SjHrcReceipt::create([
@@ -69,8 +100,8 @@ class SjHrcReceiptTest extends TestCase
         ]);
 
         $otherUser = M_User::create([
-            'name' => 'Mitra Lain',
-            'email' => uniqid('other-mitra.', true).'@example.test',
+            'name' => 'Vendor Lain',
+            'email' => uniqid('other-vendor.', true).'@example.test',
             'password' => 'password123',
             'role_id' => $user->role_id,
             'is_active' => true,
@@ -83,7 +114,7 @@ class SjHrcReceiptTest extends TestCase
         ]);
 
         $this->actingAs($user)
-            ->get(route('mitrakerja.dashboard'))
+            ->get(route('vendor.dashboard'))
             ->assertOk()
             ->assertSee('SJ-MITRA-OWN')
             ->assertDontSee('SJ-MITRA-OTHER')
@@ -96,7 +127,7 @@ class SjHrcReceiptTest extends TestCase
     public function test_admin_dashboard_monitors_receipts_across_users(): void
     {
         [$admin, $adminSupplier] = $this->createModuleUser('admin', ['create' => true]);
-        [$mitra, $mitraSupplier] = $this->createModuleUser('mitrakerja', ['create' => true]);
+        [$vendor, $vendorSupplier] = $this->createModuleUser('vendor', ['create' => true]);
         $this->grantDashboardAccess($admin);
 
         M_SjHrcReceipt::create([
@@ -106,9 +137,9 @@ class SjHrcReceiptTest extends TestCase
             'arrival_date' => '2026-12-03',
         ]);
         M_SjHrcReceipt::create([
-            'supplier_id' => $mitraSupplier->id,
-            'created_by' => $mitra->id,
-            'document_number' => 'SJ-MITRA-DASHBOARD',
+            'supplier_id' => $vendorSupplier->id,
+            'created_by' => $vendor->id,
+            'document_number' => 'SJ-VENDOR-DASHBOARD',
             'arrival_date' => '2026-12-03',
         ]);
 
@@ -116,7 +147,7 @@ class SjHrcReceiptTest extends TestCase
             ->get(route('admin.dashboard'))
             ->assertOk()
             ->assertSee('SJ-ADMIN-DASHBOARD')
-            ->assertSee('SJ-MITRA-DASHBOARD')
+            ->assertSee('SJ-VENDOR-DASHBOARD')
             ->assertViewHas('totalReceipts', 2);
     }
 
@@ -181,36 +212,36 @@ class SjHrcReceiptTest extends TestCase
             ->assertViewHas('totalReceipts', 1);
     }
 
-    public function test_report_permission_keeps_mitra_dashboard_data_limited_to_own_receipts(): void
+    public function test_report_permission_keeps_vendor_dashboard_data_limited_to_own_receipts(): void
     {
-        [$mitra, $supplier] = $this->createReportUser([], 'mitrakerja');
-        $this->grantDashboardAccess($mitra);
+        [$vendor, $supplier] = $this->createReportUser([], 'vendor');
+        $this->grantDashboardAccess($vendor);
         $ownReceipt = M_SjHrcReceipt::create([
             'supplier_id' => $supplier->id,
-            'created_by' => $mitra->id,
-            'document_number' => 'SJ-REPORT-MITRA-OWN',
+            'created_by' => $vendor->id,
+            'document_number' => 'SJ-REPORT-VENDOR-OWN',
             'arrival_date' => '2026-12-03',
         ]);
 
         $otherUser = M_User::create([
-            'name' => 'Mitra Lain',
-            'email' => uniqid('other-report-mitra.', true).'@example.test',
+            'name' => 'Vendor Lain',
+            'email' => uniqid('other-report-vendor.', true).'@example.test',
             'password' => 'password123',
-            'role_id' => $mitra->role_id,
+            'role_id' => $vendor->role_id,
             'is_active' => true,
         ]);
         M_SjHrcReceipt::create([
             'supplier_id' => $supplier->id,
             'created_by' => $otherUser->id,
-            'document_number' => 'SJ-REPORT-MITRA-OTHER',
+            'document_number' => 'SJ-REPORT-VENDOR-OTHER',
             'arrival_date' => '2026-12-03',
         ]);
 
-        $this->actingAs($mitra)
-            ->get(route('mitrakerja.dashboard'))
+        $this->actingAs($vendor)
+            ->get(route('vendor.dashboard'))
             ->assertOk()
-            ->assertSee('SJ-REPORT-MITRA-OWN')
-            ->assertDontSee('SJ-REPORT-MITRA-OTHER')
+            ->assertSee('SJ-REPORT-VENDOR-OWN')
+            ->assertDontSee('SJ-REPORT-VENDOR-OTHER')
             ->assertSee(route('sj-hrc.report.index'), false)
             ->assertViewHas('totalReceipts', 1)
             ->assertViewHas('dailyReceiptCounts', fn ($counts) => array_sum($counts) === 1)
@@ -242,21 +273,14 @@ class SjHrcReceiptTest extends TestCase
             ->assertViewHas('recentReceipts', fn ($receipts) => $receipts->isEmpty());
     }
 
-    public function test_saved_scan_images_can_be_opened_in_the_image_viewer(): void
+    public function test_saved_scan_images_open_in_viewers_without_batch_details(): void
     {
-        [$user, $supplier] = $this->createModuleUser('mitrakerja', ['update' => true]);
+        [$user, $supplier] = $this->createModuleUser('vendor', ['update' => true]);
         $receipt = M_SjHrcReceipt::create([
             'supplier_id' => $supplier->id,
             'created_by' => $user->id,
             'document_number' => 'SJ-ZOOM',
             'arrival_date' => '2026-12-03',
-        ]);
-        $receipt->items()->create([
-            'line_number' => 1,
-            'batch' => 'B-ZOOM',
-            'size_a' => '10',
-            'size_b' => '20',
-            'weight' => '100',
         ]);
         $receipt->images()->create([
             'page_number' => 1,
@@ -275,21 +299,21 @@ class SjHrcReceiptTest extends TestCase
             ->assertOk()
             ->assertSee('data-image-zoom', false)
             ->assertSee('data-image-viewer', false)
-            ->assertSee('Ukuran')
-            ->assertDontSee('Ukuran (A × B)');
+            ->assertDontSee('Rincian batch')
+            ->assertDontSee('Ukuran');
 
         $this->get(route('sj-hrc.index'))
             ->assertOk()
             ->assertSee('data-dialog-open="sj-hrc-detail-'.$receipt->id.'"', false)
             ->assertSee('data-image-zoom', false)
             ->assertSee('data-image-viewer', false)
-            ->assertSee('Ukuran')
-            ->assertDontSee('Ukuran (A × B)');
+            ->assertDontSee('Rincian batch')
+            ->assertDontSee('Ukuran');
     }
 
     public function test_receipt_list_search_filters_and_paginates_twenty_rows(): void
     {
-        [$user, $supplier] = $this->createModuleUser('mitrakerja', ['update' => true]);
+        [$user, $supplier] = $this->createModuleUser('vendor', ['update' => true]);
         $receipts = [];
 
         for ($number = 1; $number <= 21; $number++) {
@@ -340,7 +364,7 @@ class SjHrcReceiptTest extends TestCase
 
     public function test_receipt_list_rejects_an_invalid_arrival_date_range(): void
     {
-        [$user] = $this->createModuleUser('mitrakerja', ['update' => true]);
+        [$user] = $this->createModuleUser('vendor', ['update' => true]);
 
         $this->actingAs($user)
             ->get(route('sj-hrc.index', [
@@ -351,39 +375,238 @@ class SjHrcReceiptTest extends TestCase
             ->assertSessionHasErrors('arrival_to');
     }
 
-    public function test_mitra_can_create_receipt_with_items_and_private_scan(): void
+    public function test_vendor_receipt_pages_and_reports_are_limited_to_its_own_records(): void
+    {
+        [$vendor, $supplier] = $this->createModuleUser('vendor', ['update' => true]);
+        $reportPermission = M_Permission::firstOrCreate(
+            ['slug' => self::REPORT_MODULE_SLUG],
+            ['name' => 'Laporan Penerimaan SJ-HRC']
+        );
+        $vendor->role()->firstOrFail()->permissions()->syncWithoutDetaching([$reportPermission->id]);
+
+        $ownReceipt = M_SjHrcReceipt::create([
+            'supplier_id' => $supplier->id,
+            'created_by' => $vendor->id,
+            'document_number' => 'SJ-VENDOR-OWN',
+            'arrival_date' => '2026-12-03',
+        ]);
+        $otherUser = M_User::create([
+            'name' => 'Vendor Lain',
+            'email' => uniqid('vendor-scope.', true).'@example.test',
+            'password' => 'password123',
+            'role_id' => $vendor->role_id,
+            'is_active' => true,
+        ]);
+        $otherReceipt = M_SjHrcReceipt::create([
+            'supplier_id' => $supplier->id,
+            'created_by' => $otherUser->id,
+            'document_number' => 'SJ-VENDOR-OTHER',
+            'arrival_date' => '2026-12-03',
+        ]);
+
+        $this->actingAs($vendor)
+            ->get(route('sj-hrc.index'))
+            ->assertOk()
+            ->assertSee('SJ-VENDOR-OWN')
+            ->assertDontSee('SJ-VENDOR-OTHER')
+            ->assertViewHas('receipts', fn ($receipts) => $receipts->total() === 1);
+
+        $this->get(route('sj-hrc.show', $otherReceipt))->assertNotFound();
+        $this->get(route('sj-hrc.edit', $otherReceipt))->assertNotFound();
+
+        $this->get(route('sj-hrc.report.index'))
+            ->assertOk()
+            ->assertSee('SJ-VENDOR-OWN')
+            ->assertDontSee('SJ-VENDOR-OTHER');
+        $this->get(route('sj-hrc.report.receipts.show', $otherReceipt))->assertNotFound();
+        $this->assertNotNull($ownReceipt->fresh());
+    }
+
+    public function test_vendor_can_login_to_mobile_and_api_receipts_are_owner_scoped(): void
+    {
+        [$vendor, $supplier] = $this->createModuleUser('vendor', [
+            'create' => true,
+            'update' => true,
+            'delete' => true,
+        ]);
+        $this->grantDashboardAccess($vendor);
+
+        $this->postJson('/api/v1/login', [
+            'email' => $vendor->email,
+            'password' => 'password123',
+            'device_name' => 'test-device',
+        ])->assertOk()
+            ->assertJsonPath('user.role', 'vendor')
+            ->assertJsonPath('user.role_type', M_Role::TYPE_VENDOR);
+
+        $ownReceipt = M_SjHrcReceipt::create([
+            'supplier_id' => $supplier->id,
+            'created_by' => $vendor->id,
+            'document_number' => 'SJ-API-OWN',
+            'arrival_date' => '2026-12-03',
+        ]);
+        $otherUser = M_User::create([
+            'name' => 'Vendor API Lain',
+            'email' => uniqid('vendor-api.', true).'@example.test',
+            'password' => 'password123',
+            'role_id' => $vendor->role_id,
+            'is_active' => true,
+        ]);
+        $otherReceipt = M_SjHrcReceipt::create([
+            'supplier_id' => $supplier->id,
+            'created_by' => $otherUser->id,
+            'document_number' => 'SJ-API-OTHER',
+            'arrival_date' => '2026-12-03',
+        ]);
+
+        $this->actingAs($vendor, 'sanctum')
+            ->getJson('/api/v1/sj-hrc')
+            ->assertOk()
+            ->assertJsonPath('data.0.document_number', 'SJ-API-OWN')
+            ->assertJsonPath('actions.create', true)
+            ->assertJsonPath('actions.update', true)
+            ->assertJsonPath('actions.delete', true)
+            ->assertJsonMissing(['document_number' => 'SJ-API-OTHER']);
+
+        $this->getJson("/api/v1/sj-hrc/{$ownReceipt->id}")
+            ->assertOk()
+            ->assertJsonPath('receipt.document_number', 'SJ-API-OWN')
+            ->assertJsonPath('actions.create', true);
+        $this->getJson("/api/v1/sj-hrc/{$otherReceipt->id}")->assertNotFound();
+        $this->putJson("/api/v1/sj-hrc/{$otherReceipt->id}", [
+            'supplier_id' => $supplier->id,
+            'document_number' => 'SJ-API-CHANGED',
+        ])->assertNotFound();
+        $this->deleteJson("/api/v1/sj-hrc/{$otherReceipt->id}")->assertNotFound();
+
+        $this->getJson('/api/v1/dashboard')
+            ->assertOk()
+            ->assertJsonPath('stats.total_receipts', 1)
+            ->assertJsonMissing(['document_number' => 'SJ-API-OTHER']);
+    }
+
+    public function test_mobile_can_fetch_receipt_images_as_authenticated_binary_only_for_owned_receipts(): void
     {
         Storage::fake('local');
-        [$user, $supplier] = $this->createModuleUser('mitrakerja', ['create' => true]);
+        [$vendor, $supplier] = $this->createModuleUser('vendor', ['create' => true]);
+        $ownReceipt = M_SjHrcReceipt::create([
+            'supplier_id' => $supplier->id,
+            'created_by' => $vendor->id,
+            'document_number' => 'SJ-IMAGE-OWN',
+            'arrival_date' => '2026-12-03',
+        ]);
+        $validJpeg = UploadedFile::fake()->image('scan.jpg', 20, 20)->getContent();
+        $externalRoot = Storage::disk('local')->path('external-root');
+        $ownImages = [];
+        foreach ([15 * 1024, 70 * 1024, 259 * 1024] as $page => $size) {
+            $imageBytes = str_pad($validJpeg, $size, "\0");
+            $imagePath = "sj-hrc/{$ownReceipt->id}/page-".($page + 1).'.jpg';
+            $storagePath = $page === 0 ? "external-root/{$imagePath}" : $imagePath;
+            Storage::disk('local')->put($storagePath, $imageBytes);
+            $ownImages[] = [
+                'record' => $ownReceipt->images()->create([
+                    'page_number' => $page + 1,
+                    'path' => $imagePath,
+                    'storage_root' => $page === 0 ? $externalRoot : null,
+                    'mime_type' => 'image/jpeg',
+                    'file_size' => strlen($imageBytes),
+                ]),
+                'bytes' => $imageBytes,
+            ];
+        }
+
+        $otherVendor = M_User::create([
+            'name' => 'Vendor Lain',
+            'email' => uniqid('image-owner.', true).'@example.test',
+            'password' => 'password123',
+            'role_id' => $vendor->role_id,
+            'is_active' => true,
+        ]);
+        $otherReceipt = M_SjHrcReceipt::create([
+            'supplier_id' => $supplier->id,
+            'created_by' => $otherVendor->id,
+            'document_number' => 'SJ-IMAGE-OTHER',
+            'arrival_date' => '2026-12-03',
+        ]);
+        $otherImageBytes = $ownImages[0]['bytes'];
+        $otherImagePath = "sj-hrc/{$otherReceipt->id}/page-1.jpg";
+        Storage::disk('local')->put($otherImagePath, $otherImageBytes);
+        $otherImage = $otherReceipt->images()->create([
+            'page_number' => 1,
+            'path' => $otherImagePath,
+            'mime_type' => 'image/jpeg',
+            'file_size' => strlen($otherImageBytes),
+        ]);
+
+        $this->actingAs($vendor, 'sanctum');
+        foreach ($ownImages as $image) {
+            $response = $this->get("/api/v1/sj-hrc/images/{$image['record']->id}")
+                ->assertOk()
+                ->assertHeader('Content-Type', 'image/jpeg')
+                ->assertHeader('Content-Length', (string) strlen($image['bytes']));
+            $this->assertSame($image['bytes'], $response->baseResponse->getFile()->getContent());
+        }
+
+        $this->get("/api/v1/sj-hrc/images/{$otherImage->id}")
+            ->assertNotFound();
+    }
+
+    public function test_mobile_receipt_api_uses_optional_document_and_server_arrival_timestamp(): void
+    {
+        Storage::fake('local');
+        $this->travelTo(Carbon::parse('2026-12-03 23:15:00', 'UTC'));
+        [$vendor, $supplier] = $this->createModuleUser('vendor', ['create' => true]);
+
+        $response = $this->actingAs($vendor, 'sanctum')
+            ->post('/api/v1/sj-hrc', [
+                'supplier_id' => $supplier->id,
+                'document_number' => '',
+                'arrival_date' => '2000-01-01',
+                'items' => [['batch' => 'must-not-be-persisted']],
+                'images' => [UploadedFile::fake()->image('scan.jpg', 20, 20)],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('document_number', null)
+            ->assertJsonPath('arrival_date', '2026-12-04')
+            ->assertJsonPath('created_at', '2026-12-03T23:15:00+00:00');
+
+        $receipt = M_SjHrcReceipt::findOrFail($response->json('id'));
+        $this->assertSame('2026-12-04', $receipt->arrival_date->format('Y-m-d'));
+        $this->assertSame('2026-12-03 23:15:00', $receipt->created_at->format('Y-m-d H:i:s'));
+        $this->assertDatabaseHas('sj_hrc_receipt_images', ['receipt_id' => $receipt->id]);
+        $this->assertFalse(Schema::hasTable('sj_hrc_receipt_items'));
+    }
+
+    public function test_vendor_can_create_receipt_without_document_number_and_server_sets_arrival_time(): void
+    {
+        Storage::fake('local');
+        $this->travelTo(Carbon::parse('2026-12-03 23:15:00', 'UTC'));
+        [$user, $supplier] = $this->createModuleUser('vendor', ['create' => true]);
         $this->actingAs($user);
 
         $this->post(route('sj-hrc.store'), [
             'supplier_id' => $supplier->id,
-            'document_number' => 'SJ-001',
-            'arrival_date' => '2026-12-03',
-            'items' => [
-                ['batch' => 'B-1', 'size_a' => '10', 'size_b' => '20', 'weight' => '100'],
-                ['batch' => 'B-2', 'size_a' => '12', 'size_b' => '24', 'weight' => '120'],
-            ],
             'images' => [UploadedFile::fake()->image('scan.jpg', 20, 20)],
         ])->assertRedirect()->assertSessionHasNoErrors();
 
-        $receipt = M_SjHrcReceipt::where('document_number', 'SJ-001')->firstOrFail();
+        $receipt = M_SjHrcReceipt::whereNull('document_number')->firstOrFail();
         $this->assertSame($supplier->id, $receipt->supplier_id);
-        $this->assertDatabaseHas('sj_hrc_receipt_items', [
-            'receipt_id' => $receipt->id,
-            'line_number' => 2,
-            'batch' => 'B-2',
-            'size_a' => '12',
-            'size_b' => '24',
-        ]);
+        $this->assertSame('2026-12-04', $receipt->arrival_date->format('Y-m-d'));
+        $this->assertSame('2026-12-03 23:15:00', $receipt->created_at->format('Y-m-d H:i:s'));
         $this->assertDatabaseHas('sj_hrc_receipt_images', ['receipt_id' => $receipt->id]);
         Storage::disk('local')->assertExists($receipt->images()->firstOrFail()->path);
+
+        $this->post(route('sj-hrc.store'), [
+            'supplier_id' => $supplier->id,
+            'document_number' => '',
+            'images' => [UploadedFile::fake()->image('scan-2.jpg', 20, 20)],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(2, M_SjHrcReceipt::whereNull('document_number')->count());
     }
 
-    public function test_mitra_can_access_receipts_for_any_supplier(): void
+    public function test_vendor_can_access_receipts_for_any_supplier_that_it_created(): void
     {
-        [$user, $supplier] = $this->createModuleUser('mitrakerja', ['update' => true]);
+        [$user, $supplier] = $this->createModuleUser('vendor', ['update' => true]);
         $otherSupplier = M_Supplier::create(['company_name' => 'Supplier Lain']);
         $receipt = M_SjHrcReceipt::create([
             'supplier_id' => $otherSupplier->id,
@@ -399,13 +622,6 @@ class SjHrcReceiptTest extends TestCase
         $this->put(route('sj-hrc.update', $receipt), [
             'supplier_id' => $supplier->id,
             'document_number' => 'SJ-MOVED',
-            'arrival_date' => '2026-12-03',
-            'items' => [[
-                'batch' => 'B-1',
-                'size_a' => '10',
-                'size_b' => '20',
-                'weight' => '100',
-            ]],
         ])->assertRedirect();
 
         $this->assertDatabaseHas('sj_hrc_receipts', [
@@ -417,7 +633,7 @@ class SjHrcReceiptTest extends TestCase
 
     public function test_user_without_create_action_cannot_submit_receipt(): void
     {
-        [$user] = $this->createModuleUser('mitrakerja', []);
+        [$user] = $this->createModuleUser('vendor', []);
 
         $this->actingAs($user)
             ->post(route('sj-hrc.store'), [])
@@ -437,48 +653,31 @@ class SjHrcReceiptTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_delete_archives_receipt_without_removing_its_rows(): void
+    public function test_delete_archives_receipt(): void
     {
-        [$user, $supplier] = $this->createModuleUser('mitrakerja', ['delete' => true]);
+        [$user, $supplier] = $this->createModuleUser('vendor', ['delete' => true]);
         $receipt = M_SjHrcReceipt::create([
             'supplier_id' => $supplier->id,
             'created_by' => $user->id,
             'document_number' => 'SJ-ARCHIVE',
             'arrival_date' => '2026-12-03',
         ]);
-        $item = $receipt->items()->create([
-            'line_number' => 1,
-            'batch' => 'B-1',
-            'size_a' => '10',
-            'size_b' => '20',
-            'weight' => '100',
-        ]);
-
         $this->actingAs($user)
             ->delete(route('sj-hrc.destroy', $receipt))
             ->assertRedirect(route('sj-hrc.index'));
 
         $this->assertSoftDeleted('sj_hrc_receipts', ['id' => $receipt->id]);
-        $this->assertDatabaseHas('sj_hrc_receipt_items', ['id' => $item->id]);
     }
 
     public function test_update_cannot_exceed_ten_total_scan_pages(): void
     {
-        [$user, $supplier] = $this->createModuleUser('mitrakerja', ['update' => true]);
+        [$user, $supplier] = $this->createModuleUser('vendor', ['update' => true]);
         $receipt = M_SjHrcReceipt::create([
             'supplier_id' => $supplier->id,
             'created_by' => $user->id,
             'document_number' => 'SJ-TEN-PAGES',
             'arrival_date' => '2026-12-03',
         ]);
-        $item = $receipt->items()->create([
-            'line_number' => 1,
-            'batch' => 'B-1',
-            'size_a' => '10',
-            'size_b' => '20',
-            'weight' => '100',
-        ]);
-
         for ($page = 1; $page <= 10; $page++) {
             $receipt->images()->create([
                 'page_number' => $page,
@@ -491,20 +690,12 @@ class SjHrcReceiptTest extends TestCase
         $this->actingAs($user)
             ->put(route('sj-hrc.update', $receipt), [
                 'document_number' => $receipt->document_number,
-                'arrival_date' => '2026-12-03',
-                'items' => [[
-                    'id' => $item->id,
-                    'batch' => 'B-1',
-                    'size_a' => '10',
-                    'size_b' => '20',
-                    'weight' => '100',
-                ]],
                 'images' => [UploadedFile::fake()->image('page-11.jpg', 20, 20)],
             ])
             ->assertSessionHasErrors('images');
     }
 
-    public function test_report_shows_batch_and_receipt_modes_with_searchable_batch_details(): void
+    public function test_report_lists_receipts_without_batch_details(): void
     {
         [$user, $supplier] = $this->createReportUser();
         $receipt = M_SjHrcReceipt::create([
@@ -513,33 +704,18 @@ class SjHrcReceiptTest extends TestCase
             'document_number' => 'SJ-REPORT-001',
             'arrival_date' => '2026-12-03',
         ]);
-        $receipt->items()->createMany([
-            ['line_number' => 1, 'batch' => 'BATCH-ALPHA', 'size_a' => '10', 'size_b' => '20', 'weight' => '100'],
-            ['line_number' => 2, 'batch' => 'BATCH-BETA', 'size_a' => '30', 'size_b' => '40', 'weight' => '200'],
-        ]);
 
         $this->actingAs($user)
-            ->get(route('sj-hrc.report.index', ['mode' => 'batch', 'search' => 'BATCH-ALPHA']))
-            ->assertOk()
-            ->assertSee('Per Batch')
-            ->assertSee('Per Surat Jalan')
-            ->assertSee('BATCH-ALPHA')
-            ->assertDontSee('BATCH-BETA');
-
-        $this->get(route('sj-hrc.report.index', ['mode' => 'receipt', 'search' => 'BATCH-ALPHA']))
+            ->get(route('sj-hrc.report.index', ['search' => 'SJ-REPORT-001']))
             ->assertOk()
             ->assertSee('SJ-REPORT-001')
-            ->assertSee('BATCH-ALPHA')
-            ->assertSee('BATCH-BETA')
-            ->assertSee('Lihat surat jalan');
+            ->assertSee('Halaman scan')
+            ->assertDontSee('Per Batch')
+            ->assertDontSee('Rincian batch');
 
         $this->get(route('sj-hrc.report.receipts.show', $receipt))
             ->assertOk()
-            ->assertSee('Ukuran')
-            ->assertSee('10 × 20')
-            ->assertDontSee('Ukuran (A × B)')
-            ->assertDontSee('Ukuran A')
-            ->assertDontSee('Ukuran B');
+            ->assertDontSee('Rincian batch');
     }
 
     public function test_report_permission_is_required(): void
@@ -587,70 +763,17 @@ class SjHrcReceiptTest extends TestCase
             ->assertDontSee('module_actions['.self::REPORT_MODULE_SLUG.'][create]', false);
     }
 
-    public function test_report_batch_edit_and_archive_use_report_action_permissions(): void
+    public function test_batch_table_and_report_item_endpoints_are_removed(): void
     {
-        [$user, $supplier] = $this->createReportUser(['update' => true, 'delete' => true]);
-        $receipt = M_SjHrcReceipt::create([
-            'supplier_id' => $supplier->id,
-            'created_by' => $user->id,
-            'document_number' => 'SJ-REPORT-EDIT',
-            'arrival_date' => '2026-12-03',
-        ]);
-        $firstItem = $receipt->items()->create([
-            'line_number' => 1,
-            'batch' => 'B-EDIT',
-            'size_a' => '10',
-            'size_b' => '20',
-            'weight' => '100',
-        ]);
-        $secondItem = $receipt->items()->create([
-            'line_number' => 2,
-            'batch' => 'B-ARCHIVE',
-            'size_a' => '30',
-            'size_b' => '40',
-            'weight' => '200',
-        ]);
+        [$user] = $this->createReportUser();
 
-        [$readOnlyUser] = $this->createReportUser();
-        $this->actingAs($readOnlyUser)
-            ->put(route('sj-hrc.report.items.update', $firstItem), [
-                'batch' => 'B-NO-ACCESS',
-                'size_a' => '10',
-                'size_b' => '20',
-                'weight' => '100',
-            ])
-            ->assertForbidden();
-
+        $this->assertFalse(Schema::hasTable('sj_hrc_receipt_items'));
         $this->actingAs($user)
-            ->put(route('sj-hrc.report.items.update', $firstItem), [
-                'batch' => 'B-UPDATED',
-                'size_a' => '11',
-                'size_b' => '21',
-                'weight' => '110',
-            ])
-            ->assertRedirect();
-
-        $this->assertDatabaseHas('sj_hrc_receipt_items', [
-            'id' => $firstItem->id,
-            'batch' => 'B-UPDATED',
-            'size_a' => '11',
-        ]);
-
-        $this->delete(route('sj-hrc.report.items.destroy', $secondItem))
-            ->assertRedirect();
-
-        $this->assertSoftDeleted('sj_hrc_receipt_items', ['id' => $secondItem->id]);
-        $this->assertDatabaseHas('sj_hrc_receipt_items', ['id' => $secondItem->id]);
-
-        $this->delete(route('sj-hrc.report.items.destroy', $firstItem))
-            ->assertSessionHasErrors('batch');
-        $this->assertDatabaseHas('sj_hrc_receipt_items', [
-            'id' => $firstItem->id,
-            'deleted_at' => null,
-        ]);
+            ->put('/sj-hrc/report/items/1', [])
+            ->assertNotFound();
     }
 
-    public function test_report_exports_filtered_batch_rows_as_formatted_xlsx(): void
+    public function test_report_exports_filtered_receipts_as_formatted_xlsx(): void
     {
         [$user, $supplier] = $this->createReportUser();
         $receipt = M_SjHrcReceipt::create([
@@ -659,16 +782,8 @@ class SjHrcReceiptTest extends TestCase
             'document_number' => 'SJ-XLSX-001',
             'arrival_date' => '2026-12-03',
         ]);
-        $receipt->items()->create([
-            'line_number' => 1,
-            'batch' => 'BATCH-XLSX',
-            'size_a' => '12',
-            'size_b' => '24',
-            'weight' => '120',
-        ]);
-
         $response = $this->actingAs($user)
-            ->get(route('sj-hrc.report.export', ['mode' => 'batch', 'search' => 'BATCH-XLSX']))
+            ->get(route('sj-hrc.report.export', ['search' => 'SJ-XLSX-001']))
             ->assertOk()
             ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
@@ -681,13 +796,12 @@ class SjHrcReceiptTest extends TestCase
             $this->assertSame('LAPORAN PENERIMAAN SJ-HRC', $sheet->getCell('A1')->getValue());
             $this->assertSame('No. Surat Jalan', $sheet->getCell('C5')->getValue());
             $this->assertSame('SJ-XLSX-001', $sheet->getCell('C6')->getValue());
-            $this->assertSame('BATCH-XLSX', $sheet->getCell('E6')->getValue());
-            $this->assertSame('Ukuran', $sheet->getCell('F5')->getValue());
-            $this->assertSame('12 × 24', $sheet->getCell('F6')->getValue());
-            $this->assertSame('120', $sheet->getCell('G6')->getValue());
+            $this->assertSame('Supplier', $sheet->getCell('D5')->getValue());
+            $this->assertSame('Halaman Scan', $sheet->getCell('F5')->getValue());
+            $this->assertSame(0, $sheet->getCell('F6')->getValue());
             $this->assertSame('FF486581', $sheet->getStyle('A5')->getFill()->getStartColor()->getARGB());
             $this->assertSame('A6', $sheet->getFreezePane());
-            $this->assertSame('A5:H6', $sheet->getAutoFilter()->getRange());
+            $this->assertSame('A5:F6', $sheet->getAutoFilter()->getRange());
 
             $workbook->disconnectWorksheets();
         } finally {
@@ -753,7 +867,7 @@ class SjHrcReceiptTest extends TestCase
 
     private function createModuleUser(string $roleSlug, array $actions): array
     {
-        $roleType = $roleSlug === 'mitrakerja' ? M_Role::TYPE_MITRAKERJA : M_Role::TYPE_ADMIN;
+        $roleType = $roleSlug === 'vendor' ? M_Role::TYPE_VENDOR : M_Role::TYPE_ADMIN;
         $role = M_Role::firstOrCreate(
             ['slug' => $roleSlug],
             ['name' => str($roleSlug)->headline()->toString(), 'role_type' => $roleType]
@@ -786,7 +900,7 @@ class SjHrcReceiptTest extends TestCase
 
     private function createReportUser(array $actions = [], string $roleSlug = 'admin'): array
     {
-        $roleType = $roleSlug === 'mitrakerja' ? M_Role::TYPE_MITRAKERJA : M_Role::TYPE_ADMIN;
+        $roleType = $roleSlug === 'vendor' ? M_Role::TYPE_VENDOR : M_Role::TYPE_ADMIN;
         $role = M_Role::firstOrCreate(
             ['slug' => $roleSlug],
             ['name' => str($roleSlug)->headline()->toString(), 'role_type' => $roleType]

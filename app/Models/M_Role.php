@@ -10,7 +10,7 @@ class M_Role extends Model
 {
     public const TYPE_ADMIN = 'admin';
 
-    public const TYPE_MITRAKERJA = 'mitrakerja';
+    public const TYPE_VENDOR = 'vendor';
 
     public const TYPE_SUPERADMIN = 'superadmin';
 

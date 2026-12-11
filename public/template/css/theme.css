@@ -259,8 +259,6 @@
   .sj-hrc-source-option:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   .sj-hrc-source-option > svg { width: 1.25rem; height: 1.25rem; flex-shrink: 0; color: var(--primary); }
   .sj-hrc-form .sj-hrc-step-number { display: grid; width: 1.75rem; height: 1.75rem; flex-shrink: 0; place-items: center; border: 1px solid color-mix(in oklab, var(--primary) 18%, var(--border)); border-radius: .625rem; background: color-mix(in oklab, var(--primary) 7%, var(--card)); color: var(--primary); font-size: .7rem; font-weight: 700; }
-  .sj-hrc-form .sj-hrc-batch-row { min-width: 0; transition: border-color .15s, box-shadow .15s; }
-  .sj-hrc-form .sj-hrc-batch-row:focus-within { border-color: color-mix(in oklab, var(--primary) 38%, var(--border)); box-shadow: 0 3px 12px -8px color-mix(in oklab, var(--primary) 45%, transparent); }
   .sj-hrc-form .sj-hrc-scan-empty { background: color-mix(in oklab, var(--primary) 2%, var(--card)); }
   .sj-hrc-form .sj-hrc-scan-previews > div { min-width: 0; border-color: color-mix(in oklab, var(--border) 76%, var(--primary) 24%); }
   .sj-hrc-form .sj-hrc-form-actions { border-top: 1px solid var(--border); padding-top: 1rem; }
@@ -271,7 +269,6 @@
   .sj-hrc-crop-handle[data-crop-handle='sw'] { inset-block-end: -.5rem; inset-inline-start: -.5rem; cursor: nesw-resize; }
   .sj-hrc-crop-handle[data-crop-handle='se'] { inset-block-end: -.5rem; inset-inline-end: -.5rem; cursor: nwse-resize; }
   .sj-hrc-detail-page .sj-hrc-summary-card { gap: 0; border-color: color-mix(in oklab, var(--border) 82%, var(--primary) 18%); background: linear-gradient(140deg, var(--card), color-mix(in oklab, var(--card) 99%, var(--primary))); padding-block: 0; }
-  .sj-hrc-detail-batch { border-color: color-mix(in oklab, var(--border) 78%, var(--primary) 22%); }
   .sj-hrc-detail-image { border-color: color-mix(in oklab, var(--border) 76%, var(--primary) 24%); transition: border-color .15s, box-shadow .15s; }
   .sj-hrc-detail-image:hover { border-color: color-mix(in oklab, var(--primary) 42%, var(--border)); box-shadow: 0 4px 14px -10px color-mix(in oklab, var(--primary) 55%, transparent); }
   .role-badge { display: inline-flex; align-items: center; border-radius: 9999px; background: color-mix(in oklab, var(--primary) 10%, transparent); padding: .25rem .625rem; font-size: .75rem; line-height: 1rem; font-weight: 600; color: var(--primary); }

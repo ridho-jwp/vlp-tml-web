@@ -724,46 +724,6 @@ if (moduleForm) {
     window.addEventListener('pagehide', stopCamera, { once: true });
 
     renderPreviews();
-
-    moduleForm.querySelector('[data-add-item]').addEventListener('click', () => {
-        const template = document.getElementById('sj-hrc-item-template');
-        const rows = moduleForm.querySelector('[data-item-rows]');
-        const index = rows.querySelectorAll('[data-item-row]').length;
-        const fragment = template.content.cloneNode(true);
-        fragment.querySelectorAll('[name]').forEach(input => {
-            input.name = input.name.replaceAll('__INDEX__', String(index));
-        });
-        rows.append(fragment);
-        renumberRows();
-    });
-
-    function renumberRows() {
-        moduleForm.querySelectorAll('[data-item-row]').forEach((row, index) => {
-            row.querySelector('[data-row-number]').textContent = String(index + 1);
-            row.querySelector('[data-row-title]').textContent = `Batch ${index + 1}`;
-            row.querySelector('[data-remove-item]').setAttribute('aria-label', `Hapus batch ${index + 1}`);
-            row.querySelectorAll('[name]').forEach(input => {
-                input.name = input.name.replace(/items\[\d+\]/, `items[${index}]`);
-            });
-            row.querySelectorAll('[data-row-input]').forEach(input => {
-                input.setAttribute('aria-label', `${input.dataset.rowInput} batch ${index + 1}`);
-            });
-        });
-    }
-
-    moduleForm.addEventListener('click', event => {
-        const removeButton = event.target.closest('[data-remove-item]');
-        if (!removeButton) return;
-
-        const rows = moduleForm.querySelector('[data-item-rows]');
-        if (rows.querySelectorAll('[data-item-row]').length === 1) {
-            window.toast?.('Minimal harus ada satu baris item.');
-            return;
-        }
-
-        removeButton.closest('[data-item-row]').remove();
-        renumberRows();
-    });
 }
 
 const imageViewer = document.querySelector('[data-image-viewer]');
@@ -792,27 +752,3 @@ if (imageViewer) {
     });
 }
 
-const reportEditDialog = document.querySelector('[data-report-edit-dialog]');
-
-if (reportEditDialog) {
-    const reportEditForm = reportEditDialog.querySelector('[data-report-edit-form]');
-
-    document.addEventListener('click', event => {
-        const trigger = event.target.closest('[data-report-item-edit]');
-        if (trigger) {
-            reportEditForm.action = trigger.dataset.updateUrl;
-            reportEditForm.elements.namedItem('batch').value = trigger.dataset.batch;
-            reportEditForm.elements.namedItem('size_a').value = trigger.dataset.sizeA;
-            reportEditForm.elements.namedItem('size_b').value = trigger.dataset.sizeB;
-            reportEditForm.elements.namedItem('weight').value = trigger.dataset.weight;
-            reportEditDialog.showModal();
-            return;
-        }
-
-        if (event.target === reportEditDialog) reportEditDialog.close();
-    });
-
-    reportEditDialog.querySelectorAll('[data-dialog-close]').forEach(button => {
-        button.addEventListener('click', () => reportEditDialog.close());
-    });
-}

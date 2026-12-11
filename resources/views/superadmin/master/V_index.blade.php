@@ -84,7 +84,7 @@
                                         </td>
                                         <td class="px-4 py-3 font-mono text-xs text-muted-foreground">{{ $role->slug }}</td>
                                         <td class="px-4 py-3">
-                                            {{ $role->role_type === 'mitrakerja' ? 'Mitra Kerja' : ($role->role_type === 'superadmin' ? 'Superadmin' : 'Admin') }}
+                                            {{ $role->role_type === 'vendor' ? 'Vendor' : ($role->role_type === 'superadmin' ? 'Superadmin' : 'Admin') }}
                                         </td>
                                         <td class="px-4 py-3">{{ $role->users_count }}</td>
                                         <td class="px-4 py-3">{{ $role->slug === 'superadmin' ? 'Penuh' : $role->permissions->count() }}</td>
@@ -185,7 +185,7 @@
                     <label for="new-role-type" class="mb-1 block text-sm font-medium">Jenis role</label>
                     <select id="new-role-type" name="role_type" required class="select w-full">
                         <option value="admin">Admin — dashboard seluruh data</option>
-                        <option value="mitrakerja">Mitra Kerja — dashboard data sendiri</option>
+                        <option value="vendor">Vendor — dashboard data sendiri</option>
                     </select>
                     <p class="mt-1 text-xs text-muted-foreground">Nama role bebas; jenis ini menentukan dashboard dan cakupan data.</p>
                 </div>
@@ -235,13 +235,13 @@
                             @if ($role->users_count > 0)
                                 <input type="hidden" name="role_type" value="{{ $role->role_type }}">
                                 <div class="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
-                                    {{ $role->role_type === 'mitrakerja' ? 'Mitra Kerja — dashboard data sendiri' : 'Admin — dashboard seluruh data' }}
+                                    {{ $role->role_type === 'vendor' ? 'Vendor — dashboard data sendiri' : 'Admin — dashboard seluruh data' }}
                                 </div>
                                 <p class="mt-1 text-xs text-muted-foreground">Jenis dikunci karena role sudah digunakan. Pindahkan user ke role lain sebelum mengubah jenisnya.</p>
                             @else
                                 <select id="role-type-{{ $role->id }}" name="role_type" required aria-label="Jenis role" class="select w-full">
                                     <option value="admin" @selected($role->role_type === 'admin')>Admin — dashboard seluruh data</option>
-                                    <option value="mitrakerja" @selected($role->role_type === 'mitrakerja')>Mitra Kerja — dashboard data sendiri</option>
+                                    <option value="vendor" @selected($role->role_type === 'vendor')>Vendor — dashboard data sendiri</option>
                                 </select>
                                 <p class="mt-1 text-xs text-muted-foreground">Jenis role menentukan dashboard dan cakupan data.</p>
                             @endif

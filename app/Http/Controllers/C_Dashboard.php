@@ -50,9 +50,9 @@ class C_Dashboard extends Controller
         return view('admin.V_dashboard', $this->receiptDashboard(false));
     }
 
-    public function mitrakerja(): View
+    public function vendor(): View
     {
-        return view('mitrakerja.V_dashboard', $this->receiptDashboard(true));
+        return view('vendor.V_dashboard', $this->receiptDashboard(true));
     }
 
     private function receiptDashboard(bool $ownRecordsOnly): array
@@ -93,7 +93,7 @@ class C_Dashboard extends Controller
         $recentReceipts = $canMonitorReceipts
             ? (clone $receiptsQuery)
                 ->with(['supplier', 'creator'])
-                ->withCount(['items', 'images'])
+                ->withCount('images')
                 ->latest('created_at')
                 ->limit(6)
                 ->get()

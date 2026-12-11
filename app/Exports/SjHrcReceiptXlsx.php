@@ -15,7 +15,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 
 class SjHrcReceiptXlsx
 {
-    public function create(Builder $items, array $filters): Spreadsheet
+    public function create(Builder $receipts, array $filters): Spreadsheet
     {
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
@@ -29,60 +29,51 @@ class SjHrcReceiptXlsx
             : 'Semua supplier';
         $period = $this->periodLabel($filters);
 
-        $sheet->mergeCells('A1:H1');
+        $sheet->mergeCells('A1:F1');
         $sheet->setCellValue('A1', 'LAPORAN PENERIMAAN SJ-HRC');
-        $sheet->mergeCells('A2:H2');
+        $sheet->mergeCells('A2:F2');
         $sheet->setCellValue('A2', "Periode: {$period}  |  Supplier: {$supplierName}");
         if (filled($filters['search'] ?? null)) {
-            $sheet->mergeCells('A3:H3');
+            $sheet->mergeCells('A3:F3');
             $sheet->setCellValue('A3', 'Pencarian: '.$filters['search']);
         }
 
-        $headers = [
+        $sheet->fromArray([
             'No.',
             'Tanggal Kedatangan',
             'No. Surat Jalan',
             'Supplier',
-            'Batch',
-            'Ukuran',
-            'Weight',
             'Diinput Oleh',
-        ];
-        $sheet->fromArray($headers, null, 'A5');
+            'Halaman Scan',
+        ], null, 'A5');
 
         $row = 6;
-        $items
-            ->with(['receipt.supplier', 'receipt.creator'])
-            ->chunkById(500, function ($batchItems) use ($sheet, &$row): void {
-                foreach ($batchItems as $item) {
-                    $receipt = $item->receipt;
-                    if ($receipt === null) {
-                        continue;
-                    }
-
+        $receipts
+            ->with(['supplier', 'creator'])
+            ->withCount('images')
+            ->chunkById(500, function ($receiptBatch) use ($sheet, &$row): void {
+                foreach ($receiptBatch as $receipt) {
                     $sheet->setCellValue("A{$row}", $row - 5);
                     $sheet->setCellValue(
                         "B{$row}",
                         Date::PHPToExcel(new DateTimeImmutable($receipt->arrival_date->format('Y-m-d')))
                     );
-                    $sheet->getCell("C{$row}")->setValueExplicit($receipt->document_number, DataType::TYPE_STRING);
+                    $sheet->getCell("C{$row}")->setValueExplicit(
+                        (string) ($receipt->document_number ?? ''),
+                        DataType::TYPE_STRING
+                    );
                     $sheet->getCell("D{$row}")->setValueExplicit(
                         $receipt->supplier?->company_name ?? '—',
                         DataType::TYPE_STRING
                     );
-                    $sheet->getCell("E{$row}")->setValueExplicit($item->batch, DataType::TYPE_STRING);
-                    $sheet->getCell("F{$row}")->setValueExplicit(
-                        "{$item->size_a} × {$item->size_b}",
-                        DataType::TYPE_STRING
-                    );
-                    $sheet->getCell("G{$row}")->setValueExplicit($item->weight, DataType::TYPE_STRING);
-                    $sheet->getCell("H{$row}")->setValueExplicit(
+                    $sheet->getCell("E{$row}")->setValueExplicit(
                         $receipt->creator?->name ?? '—',
                         DataType::TYPE_STRING
                     );
+                    $sheet->setCellValue("F{$row}", $receipt->images_count);
 
                     if (($row - 6) % 2 === 1) {
-                        $sheet->getStyle("A{$row}:H{$row}")->getFill()
+                        $sheet->getStyle("A{$row}:F{$row}")->getFill()
                             ->setFillType(Fill::FILL_SOLID)
                             ->getStartColor()->setARGB('FFF4F7FA');
                     }
@@ -92,16 +83,16 @@ class SjHrcReceiptXlsx
             });
 
         $lastRow = max(5, $row - 1);
-        $sheet->getStyle('A1:H1')->applyFromArray([
+        $sheet->getStyle('A1:F1')->applyFromArray([
             'font' => ['bold' => true, 'size' => 16, 'color' => ['argb' => 'FFFFFFFF']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FF243B53']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
         ]);
-        $sheet->getStyle('A2:H3')->applyFromArray([
+        $sheet->getStyle('A2:F3')->applyFromArray([
             'font' => ['size' => 10, 'color' => ['argb' => 'FF334E68']],
             'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
         ]);
-        $sheet->getStyle('A5:H5')->applyFromArray([
+        $sheet->getStyle('A5:F5')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['argb' => 'FFFFFFFF']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FF486581']],
             'alignment' => [
@@ -110,7 +101,7 @@ class SjHrcReceiptXlsx
                 'wrapText' => true,
             ],
         ]);
-        $sheet->getStyle("A5:H{$lastRow}")->applyFromArray([
+        $sheet->getStyle("A5:F{$lastRow}")->applyFromArray([
             'borders' => [
                 'allBorders' => [
                     'borderStyle' => Border::BORDER_THIN,
@@ -128,10 +119,8 @@ class SjHrcReceiptXlsx
             'B' => 20,
             'C' => 24,
             'D' => 28,
-            'E' => 22,
-            'F' => 22,
-            'G' => 14,
-            'H' => 24,
+            'E' => 24,
+            'F' => 16,
         ] as $column => $width) {
             $sheet->getColumnDimension($column)->setWidth($width);
         }
@@ -139,7 +128,7 @@ class SjHrcReceiptXlsx
         $sheet->getRowDimension(1)->setRowHeight(30);
         $sheet->getRowDimension(5)->setRowHeight(32);
         $sheet->freezePane('A6');
-        $sheet->setAutoFilter("A5:H{$lastRow}");
+        $sheet->setAutoFilter("A5:F{$lastRow}");
         $sheet->getPageSetup()
             ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
             ->setFitToWidth(1)

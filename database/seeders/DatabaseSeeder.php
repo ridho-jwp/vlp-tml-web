@@ -22,9 +22,9 @@ class DatabaseSeeder extends Seeder
             ['slug' => 'admin'],
             ['name' => 'Admin', 'role_type' => M_Role::TYPE_ADMIN]
         );
-        $mitraRole = M_Role::firstOrCreate(
-            ['slug' => 'mitrakerja'],
-            ['name' => 'Mitra Kerja', 'role_type' => M_Role::TYPE_MITRAKERJA]
+        $vendorRole = M_Role::firstOrCreate(
+            ['slug' => 'vendor'],
+            ['name' => 'Vendor', 'role_type' => M_Role::TYPE_VENDOR]
         );
         $dashboardPermission = M_Permission::firstOrCreate(
             ['slug' => 'dashboard'],
@@ -39,10 +39,10 @@ class DatabaseSeeder extends Seeder
             $adminRole->permissions()->syncWithoutDetaching([$dashboardPermission->id]);
         }
 
-        if ($dashboardPermission->wasRecentlyCreated || $mitraRole->wasRecentlyCreated) {
-            $mitraRole->permissions()->syncWithoutDetaching([$dashboardPermission->id]);
+        if ($dashboardPermission->wasRecentlyCreated || $vendorRole->wasRecentlyCreated) {
+            $vendorRole->permissions()->syncWithoutDetaching([$dashboardPermission->id]);
         }
-        $mitraRole->permissions()->syncWithoutDetaching([$sjHrcPermission->id]);
+        $vendorRole->permissions()->syncWithoutDetaching([$sjHrcPermission->id]);
 
         M_User::firstOrCreate(
             ['email' => 'superadmin@demo.com'],
@@ -64,11 +64,11 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        $mitraUser = M_User::firstOrCreate(
+        $vendorUser = M_User::firstOrCreate(
             ['email' => 'supplier@demo.com'],
             [
-                'role_id' => $mitraRole->id,
-                'name' => 'Mitra Kerja Utama',
+                'role_id' => $vendorRole->id,
+                'name' => 'Vendor Utama',
                 'password' => Hash::make('password123'),
                 'is_active' => true,
             ]
@@ -84,7 +84,7 @@ class DatabaseSeeder extends Seeder
 
         M_UserPermissionAction::firstOrCreate(
             [
-                'user_id' => $mitraUser->id,
+                'user_id' => $vendorUser->id,
                 'permission_id' => $sjHrcPermission->id,
             ],
             [

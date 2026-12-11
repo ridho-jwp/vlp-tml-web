@@ -25,18 +25,12 @@ class StoreSjHrcReceiptRequest extends FormRequest
         return [
             'supplier_id' => ['required', 'integer', 'exists:suppliers,id'],
             'document_number' => [
-                'required',
+                'nullable',
                 'string',
                 'max:100',
                 Rule::unique('sj_hrc_receipts', 'document_number')
                     ->where(fn ($query) => $query->where('supplier_id', $supplierId)),
             ],
-            'arrival_date' => ['required', 'date'],
-            'items' => ['required', 'array', 'min:1', 'max:100'],
-            'items.*.batch' => ['required', 'string', 'max:100'],
-            'items.*.size_a' => ['required', 'string', 'max:50'],
-            'items.*.size_b' => ['required', 'string', 'max:50'],
-            'items.*.weight' => ['required', 'string', 'max:50'],
             'images' => ['required', 'array', 'min:1', 'max:10'],
             'images.*' => ['required', 'image', 'mimes:jpeg,png,webp', 'max:10240'],
         ];

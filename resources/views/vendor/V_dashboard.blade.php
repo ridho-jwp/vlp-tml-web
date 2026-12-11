@@ -1,6 +1,6 @@
 @extends('layouts.V_master')
 
-@section('title', 'Dashboard Mitra Kerja')
+@section('title', 'Dashboard Vendor')
 
 @section('content')
 <div class="space-y-6">
@@ -8,7 +8,7 @@
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <p class="text-sm font-semibold text-primary">Ringkasan aktivitas akun</p>
-                <h1 class="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Dashboard Mitra Kerja</h1>
+                <h1 class="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Dashboard Vendor</h1>
                 <p class="mt-2 text-sm text-muted-foreground">Selamat datang, {{ auth()->user()->name }}. Data di bawah ini hanya menampilkan input dari akunmu.</p>
             </div>
             @if ($canMonitorReceipts)
@@ -68,7 +68,6 @@
                         <th class="px-4 py-3">No. Surat Jalan</th>
                         <th class="px-4 py-3">Supplier</th>
                         <th class="px-4 py-3">Tanggal kedatangan</th>
-                        <th class="px-4 py-3">Isi</th>
                         <th class="px-4 py-3">Scan</th>
                     </tr>
                 </thead>
@@ -84,12 +83,11 @@
                             </td>
                             <td class="px-4 py-3">{{ $receipt->supplier?->company_name ?? '—' }}</td>
                             <td class="whitespace-nowrap px-4 py-3">{{ $receipt->arrival_date->format('d M Y') }}</td>
-                            <td class="px-4 py-3">{{ $receipt->items_count }} batch</td>
                             <td class="px-4 py-3">{{ $receipt->images_count }} halaman</td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-4 py-10 text-center">
+                            <td colspan="4" class="px-4 py-10 text-center">
                                 <span class="mx-auto mb-2 grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">
                                     <i data-lucide="inbox" class="size-5"></i>
                                 </span>

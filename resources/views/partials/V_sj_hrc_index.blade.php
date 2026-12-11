@@ -9,7 +9,7 @@
         <div>
             <p class="mb-1 text-sm font-medium text-primary">Penerimaan material</p>
             <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Penerimaan SJ-HRC</h1>
-            <p class="mt-1 text-sm text-muted-foreground">Cari dan tinjau surat jalan, rincian batch, serta hasil scan.</p>
+            <p class="mt-1 text-sm text-muted-foreground">Cari dan tinjau surat jalan serta hasil scan.</p>
         </div>
         @if (auth()->user()->canPerformModuleAction('input-penerimaan-sj-hrc-tml', 'create'))
             <a href="{{ route('sj-hrc.create') }}" class="btn btn-primary">
@@ -107,7 +107,6 @@
                         <th class="px-4 py-3">No. Surat Jalan</th>
                         <th class="px-4 py-3">Supplier</th>
                         <th class="px-4 py-3">Tanggal Kedatangan</th>
-                        <th class="px-4 py-3">Baris</th>
                         <th class="px-4 py-3">Halaman Scan</th>
                         <th class="px-4 py-3 text-end">Aksi</th>
                     </tr>
@@ -115,21 +114,20 @@
                 <tbody class="divide-y divide-border">
                     @forelse ($receipts as $receipt)
                         <tr>
-                            <td class="px-4 py-3 font-medium">{{ $receipt->document_number }}</td>
+                            <td class="px-4 py-3 font-medium">{{ $receipt->document_number ?: '—' }}</td>
                             <td class="px-4 py-3">{{ $receipt->supplier?->company_name ?? '—' }}</td>
                             <td class="px-4 py-3">{{ $receipt->arrival_date->format('d M Y') }}</td>
-                            <td class="px-4 py-3">{{ $receipt->items->count() }}</td>
                             <td class="px-4 py-3">{{ $receipt->images->count() }}</td>
                             <td class="px-4 py-3 text-end">
                                 <div class="inline-flex items-center gap-2">
                                     <button type="button" data-dialog-open="sj-hrc-detail-{{ $receipt->id }}"
-                                            aria-label="Lihat detail surat jalan {{ $receipt->document_number }}"
+                                            aria-label="Lihat detail surat jalan {{ $receipt->document_number ?: 'tanpa nomor' }}"
                                             class="btn btn-outline h-8 px-3 text-xs">Lihat</button>
                                     @if (auth()->user()->canPerformModuleAction('input-penerimaan-sj-hrc-tml', 'update'))
                                         <a href="{{ route('sj-hrc.edit', $receipt) }}" class="btn btn-outline h-8 px-3 text-xs">Edit</a>
                                     @endif
                                     @if (auth()->user()->canPerformModuleAction('input-penerimaan-sj-hrc-tml', 'delete'))
-                                        <form method="POST" action="{{ route('sj-hrc.destroy', $receipt) }}" data-ajax-form data-confirm="Arsipkan penerimaan surat jalan {{ $receipt->document_number }}?">
+                                        <form method="POST" action="{{ route('sj-hrc.destroy', $receipt) }}" data-ajax-form data-confirm="Arsipkan penerimaan surat jalan {{ $receipt->document_number ?: '(tanpa nomor)' }}?">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-destructive h-8 px-3 text-xs">Hapus</button>
@@ -140,7 +138,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-4 py-8 text-center text-sm text-muted-foreground">
+                            <td colspan="5" class="px-4 py-8 text-center text-sm text-muted-foreground">
                                 Tidak ada penerimaan yang cocok dengan pencarian atau filter.
                             </td>
                         </tr>

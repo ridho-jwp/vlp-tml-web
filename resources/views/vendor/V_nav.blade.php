@@ -14,7 +14,7 @@
         <div class="h-6 w-px shrink-0 bg-border"></div>
 
         <nav class="hidden items-center gap-4 text-sm font-medium md:flex">
-            <a href="{{ $isSjHrcPage ? route('sj-hrc.index') : route('mitrakerja.dashboard') }}" class="text-foreground hover:text-primary">
+            <a href="{{ $isSjHrcPage ? route('sj-hrc.index') : route('vendor.dashboard') }}" class="text-foreground hover:text-primary">
                 {{ $isSjHrcPage ? 'Penerimaan SJ-HRC' : 'Dashboard' }}
             </a>
         </nav>

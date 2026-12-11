@@ -69,7 +69,6 @@
                         <th class="px-4 py-3">Supplier</th>
                         <th class="px-4 py-3">Diinput oleh</th>
                         <th class="px-4 py-3">Tanggal kedatangan</th>
-                        <th class="px-4 py-3">Isi</th>
                         <th class="px-4 py-3">Scan</th>
                     </tr>
                 </thead>
@@ -86,12 +85,11 @@
                             <td class="px-4 py-3">{{ $receipt->supplier?->company_name ?? '—' }}</td>
                             <td class="px-4 py-3">{{ $receipt->creator?->name ?? '—' }}</td>
                             <td class="whitespace-nowrap px-4 py-3">{{ $receipt->arrival_date->format('d M Y') }}</td>
-                            <td class="px-4 py-3">{{ $receipt->items_count }} batch</td>
                             <td class="px-4 py-3">{{ $receipt->images_count }} halaman</td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-4 py-10 text-center">
+                            <td colspan="5" class="px-4 py-10 text-center">
                                 <span class="mx-auto mb-2 grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">
                                     <i data-lucide="inbox" class="size-5"></i>
                                 </span>
