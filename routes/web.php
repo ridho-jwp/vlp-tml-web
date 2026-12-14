@@ -10,6 +10,7 @@ use App\Http\Controllers\C_SuperadminStorage;
 use App\Http\Controllers\C_SuperadminUser;
 use App\Http\Controllers\C_SjHrcReceipt;
 use App\Http\Controllers\C_SjHrcReport;
+use App\Http\Controllers\C_SjHrcValidation;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -91,8 +92,6 @@ Route::middleware([
     ->name('sj-hrc.report.')
     ->group(function () {
         Route::get('/', [C_SjHrcReport::class, 'index'])->name('index');
-        Route::get('/export', [C_SjHrcReport::class, 'export'])->name('export');
-        Route::get('/export-pdf', [C_SjHrcReport::class, 'exportPdf'])->name('export-pdf');
         Route::get('/receipts/{receipt}', [C_SjHrcReport::class, 'show'])
             ->whereNumber('receipt')
             ->name('receipts.show');
@@ -100,9 +99,37 @@ Route::middleware([
             ->whereNumber('receipt')
             ->whereNumber('image')
             ->name('images.show');
-        Route::get('/receipts/{receipt}/pdf', [C_SjHrcReport::class, 'pdf'])
+    });
+
+Route::middleware([
+    'auth',
+    'exclude-role:superadmin',
+    'permission:validasi-sj-hrc',
+])
+    ->prefix('sj-hrc/validation')
+    ->name('sj-hrc.validation.')
+    ->group(function () {
+        Route::get('/', [C_SjHrcValidation::class, 'index'])->name('index');
+        Route::put('/{receipt}', [C_SjHrcValidation::class, 'update'])
+            ->middleware('permission:validasi-sj-hrc,update')
             ->whereNumber('receipt')
-            ->name('receipts.pdf');
+            ->name('update');
+        Route::patch('/{receipt}/toggle-validation', [C_SjHrcValidation::class, 'toggleValidation'])
+            ->middleware('permission:validasi-sj-hrc,update')
+            ->whereNumber('receipt')
+            ->name('toggle');
+        Route::get('/export', [C_SjHrcValidation::class, 'export'])->name('export');
+        Route::get('/export-pdf', [C_SjHrcValidation::class, 'exportPdf'])->name('export-pdf');
+        Route::get('/export-photos', [C_SjHrcValidation::class, 'exportPhotos'])->name('export-photos');
+        Route::get('/{receipt}/pdf', [C_SjHrcValidation::class, 'pdf'])
+            ->whereNumber('receipt')
+            ->name('pdf');
+        Route::get('/{receipt}/photo', [C_SjHrcValidation::class, 'photo'])
+            ->whereNumber('receipt')
+            ->name('photo');
+        Route::get('/{receipt}/image', [C_SjHrcValidation::class, 'image'])
+            ->whereNumber('receipt')
+            ->name('image');
     });
 
 Route::middleware([

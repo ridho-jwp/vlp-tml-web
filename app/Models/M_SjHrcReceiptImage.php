@@ -14,6 +14,7 @@ class M_SjHrcReceiptImage extends Model
         'receipt_id',
         'page_number',
         'path',
+        'original_path',
         'storage_root',
         'mime_type',
         'file_size',

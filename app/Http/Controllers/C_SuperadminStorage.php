@@ -120,6 +120,20 @@ class C_SuperadminStorage extends Controller
             }
 
             if (@copy($sourceFull, $destFull) && is_file($destFull) && filesize($destFull) === filesize($sourceFull)) {
+                if (! empty($image->original_path) && Storage::disk('local')->exists($image->original_path)) {
+                    $origSource = Storage::disk('local')->path($image->original_path);
+                    $origRelative = ltrim(str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $image->original_path), DIRECTORY_SEPARATOR);
+                    $origDest = rtrim($targetPath, '/\\').DIRECTORY_SEPARATOR.$origRelative;
+                    $origDestDir = dirname($origDest);
+
+                    if ((is_dir($origDestDir) || @mkdir($origDestDir, 0775, true))
+                        && @copy($origSource, $origDest)
+                        && is_file($origDest)
+                        && filesize($origDest) === filesize($origSource)) {
+                        Storage::disk('local')->delete($image->original_path);
+                    }
+                }
+
                 $image->storage_root = $targetPath;
                 $image->save();
                 Storage::disk('local')->delete($image->path);

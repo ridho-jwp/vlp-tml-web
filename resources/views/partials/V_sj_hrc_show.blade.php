@@ -14,11 +14,7 @@
         </div>
     </div>
 
-    @if (session('success'))
-        <div role="status" class="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-700">
-            {{ session('success') }}
-        </div>
-    @endif
+    {{-- Notifikasi sukses ditangani oleh toast global di V_master --}}
 
     <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <article class="card sj-hrc-summary-card"><div class="card-content p-4">

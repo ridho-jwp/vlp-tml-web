@@ -22,6 +22,10 @@
     $canUseSjHrcReport = $sbUser !== null
         && ! $sbUser->hasRole('superadmin')
         && $sbUser->hasModuleAccess($sjHrcReportSlug);
+    $sjHrcValidationSlug = 'validasi-sj-hrc';
+    $canUseSjHrcValidation = $sbUser !== null
+        && ! $sbUser->hasRole('superadmin')
+        && $sbUser->hasModuleAccess($sjHrcValidationSlug);
     $sjHrcMenuItem = [
         'title' => 'SJ-HRC',
         'url' => '/sj-hrc',
@@ -31,6 +35,11 @@
         'title' => 'Laporan SJ-HRC',
         'url' => '/sj-hrc/report',
         'icon' => 'clipboard-list',
+    ];
+    $sjHrcValidationMenuItem = [
+        'title' => 'Validasi SJ-HRC',
+        'url' => '/sj-hrc/validation',
+        'icon' => 'check-square',
     ];
 
     $teams = [
@@ -52,6 +61,7 @@
                 ['title' => 'Dashboard', 'url' => '/admin/dashboard', 'icon' => 'layout-dashboard'],
                 ...($canUseSjHrcModule ? [$sjHrcMenuItem] : []),
                 ...($canUseSjHrcReport ? [$sjHrcReportMenuItem] : []),
+                ...($canUseSjHrcValidation ? [$sjHrcValidationMenuItem] : []),
             ]],
         ],
         'vendor' => [
@@ -59,12 +69,14 @@
                 ['title' => 'Dashboard', 'url' => '/vendor/dashboard', 'icon' => 'layout-dashboard'],
                 ...($canUseSjHrcModule ? [$sjHrcMenuItem] : []),
                 ...($canUseSjHrcReport ? [$sjHrcReportMenuItem] : []),
+                ...($canUseSjHrcValidation ? [$sjHrcValidationMenuItem] : []),
             ]],
         ],
         default => ($canUseSjHrcModule || $canUseSjHrcReport)
             ? [['title' => 'Menu Utama', 'items' => [
                 ...($canUseSjHrcModule ? [$sjHrcMenuItem] : []),
                 ...($canUseSjHrcReport ? [$sjHrcReportMenuItem] : []),
+                ...($canUseSjHrcValidation ? [$sjHrcValidationMenuItem] : []),
             ]]]
             : [],
     };

@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use RuntimeException;
 use Throwable;
@@ -31,8 +32,11 @@ class C_SjHrcReceipt extends Controller
             $query->where(function ($receiptQuery) use ($search): void {
                 $receiptQuery
                     ->where('document_number', 'like', "%{$search}%")
+                    ->orWhere('arrival_date', 'like', "%{$search}%")
                     ->orWhereHas('supplier', fn ($supplierQuery) => $supplierQuery
-                        ->where('company_name', 'like', "%{$search}%"));
+                        ->where('company_name', 'like', "%{$search}%"))
+                    ->orWhereHas('creator', fn ($creatorQuery) => $creatorQuery
+                        ->where('name', 'like', "%{$search}%"));
             });
         }
 
@@ -81,7 +85,14 @@ class C_SjHrcReceipt extends Controller
                     'arrival_date' => now(config('app.business_timezone'))->toDateString(),
                 ]);
 
-                $this->storeImages($receipt, $request->file('images', []), $storedPaths);
+                $newImages = $request->file('images', []);
+                if (! empty($newImages)) {
+                    foreach ($receipt->images as $existingImage) {
+                        $existingImage->deleteStoredFile();
+                        $existingImage->delete();
+                    }
+                    $this->storeImages($receipt, $newImages, $storedPaths);
+                }
 
                 return $receipt;
             });
@@ -134,7 +145,14 @@ class C_SjHrcReceipt extends Controller
                     'document_number' => $data['document_number'] ?? null,
                 ]);
 
-                $this->storeImages($receipt, $request->file('images', []), $storedPaths);
+                $newImages = $request->file('images', []);
+                if (! empty($newImages)) {
+                    foreach ($receipt->images as $existingImage) {
+                        $existingImage->deleteStoredFile();
+                        $existingImage->delete();
+                    }
+                    $this->storeImages($receipt, $newImages, $storedPaths);
+                }
             });
         } catch (Throwable $exception) {
             Storage::disk('local')->delete($storedPaths);
@@ -207,7 +225,15 @@ class C_SjHrcReceipt extends Controller
         $nextPageNumber = (int) $receipt->images()->max('page_number');
 
         foreach ($images as $image) {
-            $path = $image->store("sj-hrc/{$receipt->id}", 'local');
+            $ext = strtolower($image->getClientOriginalExtension() ?: $image->extension() ?: 'jpg');
+            $filename = sprintf(
+                'sj_%d_%s_%s.%s',
+                $receipt->id,
+                now(config('app.business_timezone'))->format('Ymd_His'),
+                Str::lower(Str::random(6)),
+                $ext
+            );
+            $path = $image->storeAs('sj-hrc', $filename, 'local');
             if (! is_string($path)) {
                 throw new RuntimeException('Gagal menyimpan hasil scan surat jalan.');
             }

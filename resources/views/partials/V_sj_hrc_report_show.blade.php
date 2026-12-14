@@ -8,9 +8,7 @@
         </div>
         <div class="flex flex-wrap gap-2">
             @if ($receipt->images->isNotEmpty())
-                <a href="{{ route('sj-hrc.report.receipts.pdf', $receipt) }}" class="btn btn-primary">
-                    <i data-lucide="file-down"></i> Unduh PDF
-                </a>
+                {{-- PDF export dipindahkan ke halaman Validasi SJ-HRC --}}
             @endif
             <a href="{{ route('sj-hrc.report.index') }}" class="btn btn-outline">Kembali</a>
         </div>

@@ -18,24 +18,7 @@
         @endif
     </div>
 
-    @if (session('success'))
-        <div
-            id="sj-hrc-toast-success"
-            role="status"
-            class="fixed right-5 top-16 z-50 rounded-lg border border-emerald-400/60 border-l-4 border-l-emerald-500 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 shadow-md transition-opacity duration-300"
-        >
-            {{ session('success') }}
-        </div>
-        <script>
-            setTimeout(function () {
-                const el = document.getElementById('sj-hrc-toast-success');
-                if (el) {
-                    el.style.opacity = '0';
-                    setTimeout(function () { el.remove(); }, 300);
-                }
-            }, 3500);
-        </script>
-    @endif
+    {{-- Notifikasi sukses ditangani oleh toast global di V_master --}}
     @if ($errors->any())
         <div role="alert" class="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
             {{ $errors->first() }}
@@ -47,8 +30,8 @@
             <div class="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <label class="form-item min-w-0 flex-1 text-sm font-medium">
                     Cari surat jalan atau supplier
-                    <input type="search" name="search" value="{{ $filters['search'] ?? '' }}"
-                           placeholder="Ketik nomor dokumen atau nama supplier" maxlength="100" class="input w-full">
+                    <input type="search" name="search" data-live-search value="{{ $filters['search'] ?? '' }}"
+                           placeholder="Cari no. surat jalan, supplier, tanggal, atau penginput" maxlength="100" class="input w-full">
                 </label>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="submit" class="btn btn-primary">
@@ -107,7 +90,6 @@
                         <th class="px-4 py-3">No. Surat Jalan</th>
                         <th class="px-4 py-3">Supplier</th>
                         <th class="px-4 py-3">Tanggal Kedatangan</th>
-                        <th class="px-4 py-3">Halaman Scan</th>
                         <th class="px-4 py-3 text-end">Aksi</th>
                     </tr>
                 </thead>
@@ -117,7 +99,6 @@
                             <td class="px-4 py-3 font-medium">{{ $receipt->document_number ?: '—' }}</td>
                             <td class="px-4 py-3">{{ $receipt->supplier?->company_name ?? '—' }}</td>
                             <td class="px-4 py-3">{{ $receipt->arrival_date->format('d M Y') }}</td>
-                            <td class="px-4 py-3">{{ $receipt->images->count() }}</td>
                             <td class="px-4 py-3 text-end">
                                 <div class="inline-flex items-center gap-2">
                                     <button type="button" data-dialog-open="sj-hrc-detail-{{ $receipt->id }}"

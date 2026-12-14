@@ -22,11 +22,7 @@
         <p class="text-sm text-muted-foreground">Pantau kapasitas scan surat jalan di folder project dan pindahkan ke drive lain tanpa memutus tampilan data.</p>
     </div>
 
-    @if (session('success'))
-        <div class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">
-            {{ session('success') }}
-        </div>
-    @endif
+    {{-- Notifikasi sukses ditangani oleh toast global di V_master --}}
 
     @if (session('warning'))
         <div class="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
@@ -106,10 +102,11 @@
             </p>
 
             <form
+                id="storage-migrate-form"
                 method="POST"
                 action="{{ route('superadmin.storage.migrate') }}"
                 class="mt-4"
-                onsubmit="return confirm('Pindahkan {{ $projectCount }} gambar ({{ $formatBytes($projectBytes) }}) ke {{ addslashes($setting?->target_path ?? 'path tujuan') }}?');"
+                data-confirm-message="Pindahkan {{ $projectCount }} gambar ({{ $formatBytes($projectBytes) }}) ke {{ $setting?->target_path ?? 'path tujuan' }}?"
             >
                 @csrf
                 <button
@@ -124,3 +121,37 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    (function () {
+        const form = document.getElementById('storage-migrate-form');
+        const dialog = document.getElementById('ajax-confirm-dialog');
+        if (!form || !dialog) return;
+
+        let confirmed = false;
+        const titleEl = document.getElementById('ajax-confirm-title');
+        const messageEl = dialog.querySelector('[data-confirm-message]');
+        const submitBtn = dialog.querySelector('[data-confirm-submit]');
+
+        form.addEventListener('submit', function (e) {
+            if (confirmed) return;
+            e.preventDefault();
+
+            if (titleEl) titleEl.textContent = 'Konfirmasi Pindah Penyimpanan';
+            if (messageEl) messageEl.textContent = form.getAttribute('data-confirm-message') || '';
+            if (submitBtn) submitBtn.textContent = 'Ya, Pindahkan';
+
+            const onConfirm = function () {
+                confirmed = true;
+                dialog.close();
+                submitBtn?.removeEventListener('click', onConfirm);
+                form.submit();
+            };
+
+            submitBtn?.addEventListener('click', onConfirm, { once: true });
+            dialog.showModal();
+        });
+    })();
+</script>
+@endpush

@@ -9,9 +9,7 @@
         <p class="text-sm text-muted-foreground">Perbarui nama, email, atau password akun Anda.</p>
     </div>
 
-    @if (session('success'))
-        <div class="rounded-md bg-emerald-500/10 p-3 text-sm text-emerald-600">{{ session('success') }}</div>
-    @endif
+    {{-- Notifikasi sukses ditangani oleh toast global di V_master --}}
     @if ($errors->any())
         <div class="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{{ $errors->first() }}</div>
     @endif

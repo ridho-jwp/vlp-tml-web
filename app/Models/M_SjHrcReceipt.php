@@ -18,11 +18,18 @@ class M_SjHrcReceipt extends Model
         'created_by',
         'document_number',
         'arrival_date',
+        'is_validated',
+        'validated_at',
+        'validated_by',
     ];
 
     protected function casts(): array
     {
-        return ['arrival_date' => 'date'];
+        return [
+            'arrival_date' => 'date',
+            'is_validated' => 'boolean',
+            'validated_at' => 'datetime',
+        ];
     }
 
     public function supplier(): BelongsTo
@@ -33,6 +40,11 @@ class M_SjHrcReceipt extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(M_User::class, 'created_by');
+    }
+
+    public function validator(): BelongsTo
+    {
+        return $this->belongsTo(M_User::class, 'validated_by');
     }
 
     public function images(): HasMany

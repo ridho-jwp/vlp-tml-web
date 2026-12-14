@@ -31,7 +31,7 @@ class StoreSjHrcReceiptRequest extends FormRequest
                 Rule::unique('sj_hrc_receipts', 'document_number')
                     ->where(fn ($query) => $query->where('supplier_id', $supplierId)),
             ],
-            'images' => ['required', 'array', 'min:1', 'max:10'],
+            'images' => ['required', 'array', 'min:1', 'max:1'],
             'images.*' => ['required', 'image', 'mimes:jpeg,png,webp', 'max:10240'],
         ];
     }

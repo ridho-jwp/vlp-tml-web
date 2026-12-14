@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class C_ApiSjHrcReceipt extends Controller
@@ -87,7 +88,7 @@ class C_ApiSjHrcReceipt extends Controller
                     ->where(fn ($query) => $query->where('supplier_id', $request->input('supplier_id'))),
             ],
             'supplier_id' => ['required', 'integer', 'exists:suppliers,id'],
-            'images' => ['required', 'array', 'min:1'],
+            'images' => ['required', 'array', 'min:1', 'max:1'],
             'images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:20480'],
         ]);
 
@@ -104,7 +105,15 @@ class C_ApiSjHrcReceipt extends Controller
 
                 $nextPage = 1;
                 foreach ($request->file('images', []) as $image) {
-                    $path = $image->store("sj-hrc/{$receipt->id}", 'local');
+                    $ext = strtolower($image->getClientOriginalExtension() ?: $image->extension() ?: 'jpg');
+                    $filename = sprintf(
+                        'sj_%d_%s_%s.%s',
+                        $receipt->id,
+                        now(config('app.business_timezone'))->format('Ymd_His'),
+                        Str::lower(Str::random(6)),
+                        $ext
+                    );
+                    $path = $image->storeAs('sj-hrc', $filename, 'local');
                     $storedPaths[] = $path;
 
                     $receipt->images()->create([
@@ -184,7 +193,7 @@ class C_ApiSjHrcReceipt extends Controller
             'supplier_id' => ['required', 'integer', 'exists:suppliers,id'],
             'delete_image_ids' => ['nullable', 'array'],
             'delete_image_ids.*' => ['integer'],
-            'images' => ['nullable', 'array'],
+            'images' => ['nullable', 'array', 'max:1'],
             'images.*' => ['file', 'image', 'max:5120'],
         ]);
 
@@ -203,14 +212,27 @@ class C_ApiSjHrcReceipt extends Controller
             }
 
             if ($request->hasFile('images')) {
-                $nextOrder = ((int) $receipt->images()->max('sort_order')) + 1;
-                foreach ($request->file('images') as $file) {
-                    $stored = M_SjHrcReceiptImage::storeUploadedFile($file, $receipt);
+                foreach ($receipt->images as $existingImg) {
+                    $existingImg->deleteStoredFile();
+                    $existingImg->delete();
+                }
+
+                $nextPage = 1;
+                foreach ($request->file('images') as $image) {
+                    $ext = strtolower($image->getClientOriginalExtension() ?: $image->extension() ?: 'jpg');
+                    $filename = sprintf(
+                        'sj_%d_%s_%s.%s',
+                        $receipt->id,
+                        now(config('app.business_timezone'))->format('Ymd_His'),
+                        Str::lower(Str::random(6)),
+                        $ext
+                    );
+                    $path = $image->storeAs('sj-hrc', $filename, 'local');
                     $receipt->images()->create([
-                        'path' => $stored['path'],
-                        'mime_type' => $stored['mime_type'],
-                        'size_bytes' => $stored['size_bytes'],
-                        'sort_order' => $nextOrder++,
+                        'page_number' => $nextPage++,
+                        'path' => $path,
+                        'mime_type' => $image->getMimeType() ?: 'image/jpeg',
+                        'file_size' => $image->getSize() ?? 0,
                     ]);
                 }
             }

@@ -73,8 +73,8 @@
         @if ($isEditing && $receipt->images->isNotEmpty())
             <section class="card">
                 <div class="card-header">
-                    <h2 class="card-title text-base">Halaman scan tersimpan</h2>
-                    <p class="mt-1 text-sm text-muted-foreground">Halaman baru akan ditambahkan; gambar lama tidak ditimpa.</p>
+                    <h2 class="card-title text-base">Foto scan tersimpan</h2>
+                    <p class="mt-1 text-sm text-muted-foreground">Jika Anda mengunggah foto baru, foto lama akan diganti.</p>
                 </div>
                 <div class="card-content grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($receipt->images as $image)
@@ -98,7 +98,7 @@
                 <span class="sj-hrc-step-number" aria-hidden="true">02</span>
                 <div>
                     <h2 class="card-title text-base">Foto atau pilih surat jalan</h2>
-                    <p class="mt-1 text-sm text-muted-foreground">Maksimal 10 halaman. Foto lama tetap tersimpan saat edit.</p>
+                    <p class="mt-1 text-sm text-muted-foreground">Maksimal 1 foto per submit. Foto baru akan menggantikan foto lama saat edit.</p>
                 </div>
             </div>
             <div class="card-content space-y-4">
@@ -108,10 +108,10 @@
                     </button>
                 </div>
                 <input id="sj-hrc-images" type="file" name="images[]" accept="image/jpeg,image/png,image/webp"
-                       multiple tabindex="-1" aria-hidden="true" class="sr-only">
-                <p id="sj-hrc-image-help" class="text-xs text-muted-foreground">Format yang didukung: JPG, PNG, atau WEBP. Periksa pratinjau sebelum disimpan.</p>
+                       tabindex="-1" aria-hidden="true" class="sr-only">
+                <p id="sj-hrc-image-help" class="text-xs text-muted-foreground">Format yang didukung: JPG, PNG, atau WEBP (maks. 1 foto). Periksa pratinjau sebelum disimpan.</p>
                 <p id="sj-hrc-image-status" data-scan-status role="status" aria-live="polite" class="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
-                    {{ $isEditing ? 'Foto baru bersifat opsional; halaman tersimpan tidak akan ditimpa.' : 'Tambahkan minimal satu halaman surat jalan.' }}
+                    {{ $isEditing ? 'Foto baru bersifat opsional; mengunggah foto baru akan mengganti foto lama.' : 'Pilih 1 foto surat jalan.' }}
                 </p>
                 <div data-scan-empty class="sj-hrc-scan-empty grid min-h-36 justify-items-center gap-2 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
                     <span class="grid size-10 place-items-center rounded-full bg-primary/10 text-primary">
